@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "deploy": "vercel --prod"
   },
   "keywords": [
     "whisper-valley",
@@ -38,6 +39,7 @@
     "tslib": "^2.8.1",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.62.0",
+    "vercel": "^56.1.0",
     "vite": "^8.1.0"
   }
 }
