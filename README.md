@@ -1,7 +1,7 @@
 # WHISPER VALLEY - REBUILD BY 33XL GAMES SYSTEM
 
 <div align="center">
-  <img src="public/assets/capas/logo.png" alt="Whisper Valley Logo">
+  <img src="public/assets/images/logo/logo.png" alt="Whisper Valley Logo">
 </div>
 <div align="center">
  
