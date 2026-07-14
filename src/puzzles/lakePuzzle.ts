@@ -14,22 +14,22 @@ export const LakePuzzle = (function () {
   const ROWS = 4;
   const COLS = 4;
   const IMAGE_PATHS = [
-    "assets/recorte_lago/row-1-column-1.png",
-    "assets/recorte_lago/row-1-column-2.png",
-    "assets/recorte_lago/row-1-column-3.png",
-    "assets/recorte_lago/row-1-column-4.png",
-    "assets/recorte_lago/row-2-column-1.png",
-    "assets/recorte_lago/row-2-column-2.png",
-    "assets/recorte_lago/row-2-column-3.png",
-    "assets/recorte_lago/row-2-column-4.png",
-    "assets/recorte_lago/row-3-column-1.png",
-    "assets/recorte_lago/row-3-column-2.png",
-    "assets/recorte_lago/row-3-column-3.png",
-    "assets/recorte_lago/row-3-column-4.png",
-    "assets/recorte_lago/row-4-column-1.png",
-    "assets/recorte_lago/row-4-column-2.png",
-    "assets/recorte_lago/row-4-column-3.png",
-    "assets/recorte_lago/row-4-column-4.png"
+    "assets/images/world/row-1-column-1.png",
+    "assets/images/world/row-1-column-2.png",
+    "assets/images/world/row-1-column-3.png",
+    "assets/images/world/row-1-column-4.png",
+    "assets/images/world/row-2-column-1.png",
+    "assets/images/world/row-2-column-2.png",
+    "assets/images/world/row-2-column-3.png",
+    "assets/images/world/row-2-column-4.png",
+    "assets/images/world/row-3-column-1.png",
+    "assets/images/world/row-3-column-2.png",
+    "assets/images/world/row-3-column-3.png",
+    "assets/images/world/row-3-column-4.png",
+    "assets/images/world/row-4-column-1.png",
+    "assets/images/world/row-4-column-2.png",
+    "assets/images/world/row-4-column-3.png",
+    "assets/images/world/row-4-column-4.png"
   ];
 
   function createEl(tag, css = {}) {

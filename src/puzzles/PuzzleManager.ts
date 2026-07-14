@@ -36,10 +36,10 @@ export default class PuzzleManager {
       h: 300,
       orientationVisible: false,
       symbols: [
-        "assets/simbolos/chave.jpg",
-        "assets/simbolos/fragmento.jpg",
-        "assets/simbolos/sol.jpg",
-        "assets/simbolos/triangulo.jpg"
+        "assets/images/symbols/simbolos/chave.jpg",
+        "assets/images/symbols/simbolos/fragmento.jpg",
+        "assets/images/symbols/simbolos/sol.jpg",
+        "assets/images/symbols/simbolos/triangulo.jpg"
       ],
       correctSequence: [1, 3, 0, 2]
     });

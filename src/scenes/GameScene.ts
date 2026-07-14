@@ -54,36 +54,36 @@ export default class GameScene extends Phaser.Scene {
         this.loadingUI?.updateProgress(value);
     });
 
-    this.load.image('cena-5', 'assets/cenas/cena-5.png');
-    this.load.image('cena-6', 'assets/cenas/cena-6.png');
-    this.load.image('cena-7', 'assets/cenas/cena-7.png');
-    this.load.image('cena-8', 'assets/cenas/cena-8.png');
-    this.load.image('cena-9', 'assets/cenas/cena-9.png');
-    this.load.image('cena-10', 'assets/cenas/cena-10.png');
-    this.load.image('cena-11', 'assets/cenas/cena-11.png');
-    this.load.image('cena-12', 'assets/cenas/cena-12.png');
-    this.load.image('cena-13', 'assets/cenas/cena-13.png');
-    this.load.image('cena-14', 'assets/cenas/cena-14.png');
-    this.load.image('cena-15', 'assets/cenas/cena-15.png');
-    this.load.image('cena-16', 'assets/cenas/cena-16.png');
-    this.load.image('mapa_jogo', 'assets/mapas/mapa_jogo.webp');
-    this.load.audio('passos', 'assets/audio/ethan/passos.mp3');
-    this.load.image('npc-1', 'assets/npcs/npc-1.png');
-    this.load.image('npc-2', 'assets/npcs/npc-2.png');
-    this.load.image('npc-3', 'assets/npcs/npc-3.png');
-    this.load.image('npc-4', 'assets/npcs/npc-4.png');
-    this.load.image('npc-5', 'assets/npcs/npc-5.png');
+    this.load.image('cena-5', 'assets/images/scenes/Desenvolvimento/cena-5.png');
+    this.load.image('cena-6', 'assets/images/scenes/Desenvolvimento/cena-6.png');
+    this.load.image('cena-7', 'assets/images/scenes/Desenvolvimento/cena-7.png');
+    this.load.image('cena-8', 'assets/images/scenes/Desenvolvimento/cena-8.png');
+    this.load.image('cena-9', 'assets/images/scenes/Desenvolvimento/cena-9.png');
+    this.load.image('cena-10', 'assets/images/scenes/Desenvolvimento/cena-10.png');
+    this.load.image('cena-11', 'assets/images/scenes/Desenvolvimento/cena-11.png');
+    this.load.image('cena-12', 'assets/images/scenes/Desenvolvimento/cena-12.png');
+    this.load.image('cena-13', 'assets/images/scenes/Desenvolvimento/cena-13.png');
+    this.load.image('cena-14', 'assets/images/scenes/Desenvolvimento/cena-14.png');
+    this.load.image('cena-15', 'assets/images/scenes/Desenvolvimento/cena-15.png');
+    this.load.image('cena-16', 'assets/images/scenes/Desenvolvimento/cena-16.png');
+    this.load.image('mapa_jogo', 'assets/maps/MAPA-01/mapa_jogo.webp');
+    this.load.audio('passos', 'assets/audio/Efeitos Ethan/passos.mp3');
+    this.load.image('npc-1', 'assets/images/npcs/Moradores/npc-1.png');
+    this.load.image('npc-2', 'assets/images/npcs/Moradores/npc-2.png');
+    this.load.image('npc-3', 'assets/images/npcs/Moradores/npc-3.png');
+    this.load.image('npc-4', 'assets/images/npcs/Moradores/npc-4.png');
+    this.load.image('npc-5', 'assets/images/npcs/Moradores/npc-5.png');
 
     // Itens
-    this.load.image('pedra', 'assets/itens/pedra.png');
-    this.load.image('flor', 'assets/itens/flor.png');
-    this.load.image('calice', 'assets/itens/calice.png');
-    this.load.image('pena', 'assets/itens/pena.png');
-    this.load.image('reliquia', 'assets/itens/reliquia.png');
-    this.load.image('mochila', 'assets/itens/mochila.png');
+    this.load.image('pedra', 'assets/images/items/Objetos/pedra.png');
+    this.load.image('flor', 'assets/images/items/Objetos/flor.png');
+    this.load.image('calice', 'assets/images/items/Objetos/calice.png');
+    this.load.image('pena', 'assets/images/items/Objetos/pena.png');
+    this.load.image('reliquia', 'assets/images/items/Objetos/reliquia.png');
+    this.load.image('mochila', 'assets/images/items/Objetos/mochila.png');
 
     // Spritesheet do Player (de Player.js: 102x101)
-    this.load.spritesheet('player', 'assets/spritesheets/spritesheet.png', {
+    this.load.spritesheet('player', 'assets/images/player/spritesheet.png', {
       frameWidth: 102,
       frameHeight: 101
     });

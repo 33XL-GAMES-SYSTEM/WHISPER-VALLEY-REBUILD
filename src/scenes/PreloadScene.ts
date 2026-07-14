@@ -21,12 +21,12 @@ export default class PreloadScene extends Phaser.Scene {
 
     // Load assets here
     // Exemplo (os assets reais precisarão ser checados):
-    this.load.image('logo', 'assets/capas/logo.png');
-    this.load.image('instrucoes', 'assets/ui/instrucoes.png');
-    this.load.image('cena-1', 'assets/cenas/cena-1.png');
-    this.load.image('cena-2', 'assets/cenas/cena-2.png');
-    this.load.image('cena-3', 'assets/cenas/cena-3.png');
-    this.load.image('cena-4', 'assets/cenas/cena-4.png');
+    this.load.image('logo', 'assets/images/logo/logo.png');
+    this.load.image('instrucoes', 'assets/images/ui/instrucoes.png');
+    this.load.image('cena-1', 'assets/images/scenes/Desenvolvimento/cena-1.png');
+    this.load.image('cena-2', 'assets/images/scenes/Desenvolvimento/cena-2.png');
+    this.load.image('cena-3', 'assets/images/scenes/Desenvolvimento/cena-3.png');
+    this.load.image('cena-4', 'assets/images/scenes/Desenvolvimento/cena-4.png');
     this.load.audio('intro', 'assets/audio/intro.mp3');
     // Cena 5 em diante e assets do jogo foram movidos para o GameScene.ts
     // para acelerar o carregamento inicial da tela da logo/menu.

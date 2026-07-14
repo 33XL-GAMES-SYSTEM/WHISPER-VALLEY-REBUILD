@@ -81,15 +81,15 @@ export default class InventoryUI extends DOMUIComponent {
                 const itemDiv = document.createElement('div');
                 // Path resolution logic since Phaser assets are now in public/assets
                 let imagePath: string;
-                if (item.texture === 'chave') imagePath = '/assets/itens/chave.png';
-                else if (item.texture === 'lanterna') imagePath = '/assets/itens/lanterna.png';
-                else if (item.texture === 'caderno') imagePath = '/assets/itens/caderno.png';
+                if (item.texture === 'chave') imagePath = '/assets/images/items/Objetos/chave.png';
+                else if (item.texture === 'lanterna') imagePath = '/assets/images/items/Objetos/lanterna.png';
+                else if (item.texture === 'caderno') imagePath = '/assets/images/items/Objetos/caderno.png';
                 // Add fallback or generic resolution if needed
-                else imagePath = `/assets/itens/${item.texture}.png`;
+                else imagePath = `/assets/images/items/Objetos/${item.texture}.png`;
 
                 itemDiv.className = 'group flex flex-col items-center justify-center p-3 bg-black/60 border border-green-900/50 hover:border-green-600 hover:bg-green-900/40 rounded transition-all cursor-help relative';
                 itemDiv.innerHTML = `
-                    <img src="${imagePath}" alt="${item.nome}" class="w-12 h-12 object-contain filter drop-shadow-md group-hover:scale-110 transition-transform pixelated" onerror="this.src='/assets/itens/default.png'" />
+                    <img src="${imagePath}" alt="${item.nome}" class="w-12 h-12 object-contain filter drop-shadow-md group-hover:scale-110 transition-transform pixelated" onerror="this.src='/assets/images/items/Objetos/default.png'" />
                     <span class="mt-2 text-[10px] font-pixel text-slate-300 group-hover:text-green-300 text-center truncate w-full" title="${item.nome}">${item.nome}</span>
                     
                     <!-- Tooltip Nativo Tailwind -->

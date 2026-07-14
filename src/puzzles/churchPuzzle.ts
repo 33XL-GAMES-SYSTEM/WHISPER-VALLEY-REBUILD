@@ -11,10 +11,10 @@ export const ChurchPuzzle = (function () {
   // estado interno
   let area = { x: 0, y: 0, w: 200, h: 200 };
   let symbols = [
-    "assets/simbolos/chave.jpg",
-    "assets/simbolos/fragmento.jpg",
-    "assets/simbolos/sol.jpg",
-    "assets/simbolos/triangulo.jpg"
+    "assets/images/symbols/simbolos/chave.jpg",
+    "assets/images/symbols/simbolos/fragmento.jpg",
+    "assets/images/symbols/simbolos/sol.jpg",
+    "assets/images/symbols/simbolos/triangulo.jpg"
   ]; // paths padrão — troque pelos seus
   let correctSequence = [0, 1, 2, 3]; // padrão (índices dos símbolos na ordem correta)
   let selected = []; // índices selecionados na ordem

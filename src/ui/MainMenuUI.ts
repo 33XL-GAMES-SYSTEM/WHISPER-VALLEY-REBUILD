@@ -28,7 +28,7 @@ export default class MainMenuUI extends DOMUIComponent {
 
     private createUI(): void {
         this.container.className = 'absolute inset-0 flex flex-col items-center justify-center z-50 overflow-hidden hidden pointer-events-auto bg-cover bg-center';
-        this.container.style.backgroundImage = "url('/assets/backgrounds/forest_bg.png')";
+        this.container.style.backgroundImage = "url('/assets/images/world/forest_bg.png')";
 
         this.container.innerHTML = `
             <div class="relative z-20 flex flex-col items-center justify-center w-full h-full p-16 pb-32">

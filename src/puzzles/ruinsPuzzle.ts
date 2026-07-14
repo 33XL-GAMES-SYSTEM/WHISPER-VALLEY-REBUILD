@@ -14,10 +14,10 @@ export const RuinsPuzzle = (function () {
   };
 
   const pedestalImgs = [
-    "assets/pedestal/eco.png",
-    "assets/pedestal/terra.png",
-    "assets/pedestal/vento.png",
-    "assets/pedestal/vida.png"
+    "assets/images/anomalies/pedestal/eco.png",
+    "assets/images/anomalies/pedestal/terra.png",
+    "assets/images/anomalies/pedestal/vento.png",
+    "assets/images/anomalies/pedestal/vida.png"
   ];
 
   const expectedItems = ["calice", "pedra", "pena", "flor"];
