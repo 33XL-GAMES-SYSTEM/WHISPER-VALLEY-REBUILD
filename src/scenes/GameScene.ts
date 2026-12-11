@@ -3,10 +3,16 @@ import Player from '../entities/Player';
 import NPC from '../entities/NPC';
 import { Item, Inventory } from '../entities/Item';
 import PuzzleManager from '../puzzles/PuzzleManager';
-import { colisoes, TAM_BLOCO } from '../data/colisoes';
 import { CutsceneConfig } from './CutsceneScene';
 import LoadingUI from '../ui/LoadingUI';
 import { SaveData } from '../save/SaveManager';
+import { registerEthanTexture } from '../procedural/ethanSprite';
+import { ensureProceduralGameCutscenes } from '../procedural/cutscenes/introCutscenes';
+import { registerAllNPCTextures } from '../procedural/npcSprites';
+import { registerProceduralItemTextures } from '../procedural/itemSprites';
+import { ProceduralWorldMap } from '../procedural/map/ProceduralWorldMap';
+import { MobileInputSystem } from '../systems/MobileInputSystem';
+import MusicManager from '../systems/MusicManager';
 
 interface EventZone {
   id: string;
@@ -18,11 +24,28 @@ interface EventZone {
   sequence: CutsceneConfig[];
 }
 
+export interface MinimapSnapshot {
+  readonly worldW: number;
+  readonly worldH: number;
+  readonly texW: number;
+  readonly texH: number;
+  readonly playerX: number;
+  readonly playerY: number;
+  readonly npcs: ReadonlyArray<{ readonly x: number; readonly y: number }>;
+  readonly items: ReadonlyArray<{
+    readonly x: number;
+    readonly y: number;
+    readonly nome: string;
+    readonly coletado: boolean;
+  }>;
+}
+
 export default class GameScene extends Phaser.Scene {
   private player!: Player;
-  private collisionLayer!: Phaser.Tilemaps.TilemapLayer;
-  private spaceKey!: Phaser.Input.Keyboard.Key;
-  
+  private worldMap!: ProceduralWorldMap;
+  private worldColliders!: Phaser.Physics.Arcade.StaticGroup;
+  private interactKey?: Phaser.Input.Keyboard.Key;
+
   private npcs: NPC[] = [];
   private items: Item[] = [];
   private inventory!: Inventory;
@@ -30,18 +53,11 @@ export default class GameScene extends Phaser.Scene {
   private eventZones: EventZone[] = [];
 
   private loadingUI?: LoadingUI;
-  // MiniMapa
-  private minimapDots!: Phaser.GameObjects.Graphics;
-  private mmCX!: number;
-  private mmCY!: number;
-  private mmScale!: number;
-  public bigMinimapOpen = false;
-  private bigMMBg!: Phaser.GameObjects.Graphics;
-  private bigMMImg!: Phaser.GameObjects.Image;
-  private bigMMDots!: Phaser.GameObjects.Graphics;
-  private bigMMScale!: number;
-  private bigMMW!: number;
-  private bigMMH!: number;
+  private zoomTween?: Phaser.Tweens.Tween;
+  private unsubZoomPreset?: () => void;
+  private userZoomFactor = 1.0;
+  private targetZoom = 1.0;
+  private loadingDone = false;
 
   constructor() {
     super('GameScene');
@@ -50,303 +66,125 @@ export default class GameScene extends Phaser.Scene {
   preload() {
     this.loadingUI = new LoadingUI(this);
 
-    this.load.on('progress', (value: number) => {
-        this.loadingUI?.updateProgress(value);
-    });
-
-    this.load.image('cena-5', 'assets/images/scenes/Desenvolvimento/cena-5.png');
-    this.load.image('cena-6', 'assets/images/scenes/Desenvolvimento/cena-6.png');
-    this.load.image('cena-7', 'assets/images/scenes/Desenvolvimento/cena-7.png');
-    this.load.image('cena-8', 'assets/images/scenes/Desenvolvimento/cena-8.png');
-    this.load.image('cena-9', 'assets/images/scenes/Desenvolvimento/cena-9.png');
-    this.load.image('cena-10', 'assets/images/scenes/Desenvolvimento/cena-10.png');
-    this.load.image('cena-11', 'assets/images/scenes/Desenvolvimento/cena-11.png');
-    this.load.image('cena-12', 'assets/images/scenes/Desenvolvimento/cena-12.png');
-    this.load.image('cena-13', 'assets/images/scenes/Desenvolvimento/cena-13.png');
-    this.load.image('cena-14', 'assets/images/scenes/Desenvolvimento/cena-14.png');
-    this.load.image('cena-15', 'assets/images/scenes/Desenvolvimento/cena-15.png');
-    this.load.image('cena-16', 'assets/images/scenes/Desenvolvimento/cena-16.png');
-    this.load.image('mapa_jogo', 'assets/maps/MAPA-01/mapa_jogo.webp');
-    this.load.audio('passos', 'assets/audio/Efeitos Ethan/passos.mp3');
-    this.load.image('npc-1', 'assets/images/npcs/Moradores/npc-1.png');
-    this.load.image('npc-2', 'assets/images/npcs/Moradores/npc-2.png');
-    this.load.image('npc-3', 'assets/images/npcs/Moradores/npc-3.png');
-    this.load.image('npc-4', 'assets/images/npcs/Moradores/npc-4.png');
-    this.load.image('npc-5', 'assets/images/npcs/Moradores/npc-5.png');
-
-    // Itens
-    this.load.image('pedra', 'assets/images/items/Objetos/pedra.png');
-    this.load.image('flor', 'assets/images/items/Objetos/flor.png');
-    this.load.image('calice', 'assets/images/items/Objetos/calice.png');
-    this.load.image('pena', 'assets/images/items/Objetos/pena.png');
-    this.load.image('reliquia', 'assets/images/items/Objetos/reliquia.png');
-    this.load.image('mochila', 'assets/images/items/Objetos/mochila.png');
-
-    // Spritesheet do Player (de Player.js: 102x101)
-    this.load.spritesheet('player', 'assets/images/player/spritesheet.png', {
-      frameWidth: 102,
-      frameHeight: 101
-    });
+    // Cenas 05..10 (e 11..16 no FinalScene) agora são sintetizadas 100% proceduralmente em alta nitidez
+    void ensureProceduralGameCutscenes(this);
+    // Mapa principal, colisões, NPCs, itens, passos e trilha sonora in-game são 100% procedurais (src/procedural/)
   }
 
   create() {
     this.npcs = [];
     this.items = [];
-    this.spaceKey = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
+    this.loadingDone = false;
+    this.interactKey = this.input.keyboard?.addKey(Phaser.Input.Keyboard.KeyCodes.E);
 
-    const mapImage = this.add.image(0, 0, 'mapa_jogo').setOrigin(0, 0);
-    this.physics.world.setBounds(0, 0, mapImage.width, mapImage.height);
-    this.cameras.main.setBounds(0, 0, mapImage.width, mapImage.height);
+    // Construir o mapa procedural em camadas + colisões geométricas AABB + textura 'mm_tex'
+    this.worldMap = new ProceduralWorldMap(this);
+    this.worldColliders = this.worldMap.getColliderGroup();
+    this.physics.world.setBounds(0, 0, this.worldMap.width, this.worldMap.height);
+    this.cameras.main.setBounds(0, 0, this.worldMap.width, this.worldMap.height);
 
-    const map = this.make.tilemap({
-      data: colisoes,
-      tileWidth: TAM_BLOCO,
-      tileHeight: TAM_BLOCO
-    });
-    
-    const graphics = this.make.graphics({ x: 0, y: 0 });
-    graphics.fillStyle(0xff0000, 0.3);
-    graphics.fillRect(0, 0, TAM_BLOCO, TAM_BLOCO);
-    graphics.generateTexture('collisionTile', TAM_BLOCO, TAM_BLOCO);
-
-    const tileset = map.addTilesetImage('collisionTile');
-    this.collisionLayer = map.createLayer(0, tileset!, 0, 0) as Phaser.Tilemaps.TilemapLayer;
-    this.collisionLayer.setCollision(1);
-    this.collisionLayer.setVisible(false);
-
-    // Inicializar Player
+    // Inicializar Player (spritesheet procedural em código puro)
+    registerEthanTexture(this);
     this.player = new Player(this, 1770, 3020);
-    this.physics.add.collider(this.player, this.collisionLayer);
+    this.physics.add.collider(this.player, this.worldColliders);
 
-    // Inicializar Câmera
-    this.cameras.main.startFollow(this.player, true, 0.05, 0.05);
-    this.cameras.main.setZoom(1.0);
-
-    // MiniMapa retangular com contornos verdes
-    const mmMargin = 10;
-    const mmW = 180;
-    const mmTextureW = colisoes[0].length; // 178
-    const mmTextureH = colisoes.length;    // 97
-    this.mmScale = mmW / mmTextureW;
-    const mmH = Math.floor(mmTextureH * this.mmScale);
-    this.mmCX = this.cameras.main.width - mmMargin - mmW / 2;
-    this.mmCY = this.cameras.main.height - mmMargin - mmH / 2;
-    const mmDispW = mmW;
-    const mmDispH = mmH;
-
-    // Renderiza o mapa de colisão: fundo preto, paredes em verde
-    const tempG = new Phaser.GameObjects.Graphics(this);
-    tempG.fillStyle(0x000000, 1);
-    tempG.fillRect(0, 0, mmTextureW, mmTextureH);
-    for (let row = 0; row < mmTextureH; row++) {
-      for (let col = 0; col < mmTextureW; col++) {
-        // Oculta todo o corredor L invertido + bordas + entrada
-        const isHiddenTile =
-          (row >= 1 && row <= 5 && col >= 105 && col <= 177) ||
-          (row >= 6 && col >= 172 && col <= 177);
-        if (isHiddenTile) continue;
-        if (colisoes[row][col] === 1) {
-          tempG.fillStyle(0x22c55e, 1);
-          tempG.fillRect(col, row, 1, 1);
-        }
-      }
-    }
-    tempG.generateTexture('mm_tex', mmTextureW, mmTextureH);
-    tempG.destroy();
-
-    // Fundo preto
-    const mmBg = this.add.graphics();
-    mmBg.fillStyle(0x000000, 0.85);
-    mmBg.fillRect(this.mmCX - mmW / 2, this.mmCY - mmH / 2, mmW, mmH);
-    mmBg.setScrollFactor(0).setDepth(98);
-
-    this.add.image(this.mmCX, this.mmCY, 'mm_tex')
-      .setDisplaySize(mmDispW, mmDispH)
-      .setScrollFactor(0)
-      .setDepth(99);
-
-    this.minimapDots = this.add.graphics()
-      .setScrollFactor(0)
-      .setDepth(100);
-
-    // Borda retangular verde
-    const mmBorder = this.add.graphics();
-    mmBorder.lineStyle(2, 0x22c55e, 0.7);
-    mmBorder.strokeRect(this.mmCX - mmW / 2, this.mmCY - mmH / 2, mmW, mmH);
-    mmBorder.setScrollFactor(0).setDepth(101);
-
-    // Zona clicável para abrir mini mapa expandido
-    const mmZone = this.add.zone(this.mmCX, this.mmCY, mmW, mmH)
-      .setScrollFactor(0).setDepth(102);
-    mmZone.setInteractive({ useHandCursor: true });
-    mmZone.on('pointerdown', () => {
-      this.bigMinimapOpen = !this.bigMinimapOpen;
-      this.bigMMBg.setVisible(this.bigMinimapOpen);
-      this.bigMMImg.setVisible(this.bigMinimapOpen);
-      this.bigMMDots.setVisible(this.bigMinimapOpen);
-      this.bigMMDots.clear();
-      bigBorder.setVisible(this.bigMinimapOpen);
-      bigCloseText.setVisible(this.bigMinimapOpen);
-      if (this.bigMinimapOpen) {
-        this.drawBigMinimapDots();
-        closeBgZone.setInteractive({ useHandCursor: false });
-      } else {
-        closeBgZone.disableInteractive();
+    // Câmera adaptativa (Desktop, Mobile Retrato e Mobile Paisagem) + Zoom por Scroll
+    this.userZoomFactor = 1.0;
+    this.applyAdaptiveCamera(false);
+    this.scale.on('resize', this.handleResize, this);
+    this.game.canvas?.addEventListener('wheel', this.handleCanvasWheel, { passive: false });
+    this.unsubZoomPreset = MobileInputSystem.onZoomPresetChange(() => {
+      if (this.scene.isActive()) {
+        this.userZoomFactor = 1.0;
+        this.applyAdaptiveCamera(true);
       }
     });
 
-    // Mini mapa expandido (invisível por padrão)
-    const bigScale = 3;
-    this.bigMMW = Math.floor(mmTextureW * bigScale);
-    this.bigMMH = Math.floor(mmTextureH * bigScale);
-    this.bigMMScale = bigScale;
-    const cx = this.cameras.main.width / 2;
-    const cy = this.cameras.main.height / 2;
+    // Inicializar NPCs (texturas e animações procedurais em código puro)
+    registerAllNPCTextures(this);
+    this.npcs.push(
+      new NPC(this, 5744, 2750, 'npc-1', [
+        [
+          'Sebastian: Whisper Valley guarda segredos que nem o vento ousa contar...',
+          'Sebastian: À noite, as vozes chamam do lago.',
+          'Sebastian: Você escuta se ficar em silêncio por tempo demais.',
+        ],
+        [
+          'Sebastian: Foi assim que Danny se perdeu... o lago o levou.',
+          'Sebastian: Cuidado, forasteiro. O lago está com fome.',
+        ],
+        ['Sebastian: Não olhe para a água por muito tempo.'],
+      ])
+    );
+    this.npcs.push(
+      new NPC(this, 3384, 2500, 'npc-2', [
+        [
+          'John: Os moradores... eles não são mais os mesmos.',
+          'John: Olhos que não piscam... sorrisos que não alcançam o rosto.',
+        ],
+        [
+          'John: Dizem que Sophie tentou ir embora... mas acabou morrendo entre as árvores.',
+          'John: Não confie nas árvores. Elas sussurram mentiras.',
+        ],
+        ['John: Eles estão nos observando...'],
+      ])
+    );
+    this.npcs.push(
+      new NPC(this, 6064, 1270, 'npc-3', [
+        [
+          'Annie: Abraxas... esse nome ainda ecoa aqui.',
+          'Annie: Alguns o chamam de deus. Outros, de punição.',
+        ],
+        [
+          'Annie: Johnathan... ele acreditou demais. E agora está em silêncio eterno como o resto.',
+          'Ethan: Abraxas outra vez...',
+          'Ethan: Todos falam desse nome como se fosse uma sombra viva.',
+        ],
+        [
+          'Ethan: Parece que cheguei mais perto do que devia.',
+          'Annie: Que os deuses antigos tenham piedade de nós.',
+        ],
+      ])
+    );
+    this.npcs.push(
+      new NPC(this, 2554, 1010, 'npc-4', [
+        [
+          'Weverton: Você é novo por aqui, não é?!',
+          'Weverton: Então escute bem... há algo que domina essa cidade.',
+        ],
+        [
+          'Weverton: Uma seita... chamam de Abraxas.',
+          'Weverton: Eles observam tudo. E não gostam de forasteiros curiosos.',
+        ],
+        ['Weverton: Tome cuidado... nem todos que sorriem aqui são humanos por completo.'],
+      ])
+    );
+    this.npcs.push(
+      new NPC(this, 3064, 4990, 'npc-5', [
+        [
+          'Helen: A seita pode ser vencida... mas não com força.',
+          'Helen: Há um item... antigo. Escondido onde a névoa toca o chão.',
+        ],
+        [
+          'Helen: Mike... ele também o procurava.',
+          'Ethan: Mike também...?',
+          'Ethan: Então ele realmente esteve aqui.',
+        ],
+        [
+          'Ethan: O que você estava tentando me mostrar, amigo?',
+          'Helen: Siga o caminho que ele deixou.',
+        ],
+      ])
+    );
 
-    this.bigMMBg = this.add.graphics()
-      .setScrollFactor(0).setDepth(9000);
-    this.bigMMBg.fillStyle(0x000000, 0.6);
-    this.bigMMBg.fillRect(0, 0, this.cameras.main.width, this.cameras.main.height);
-
-    this.bigMMImg = this.add.image(cx, cy, 'mm_tex')
-      .setDisplaySize(this.bigMMW, this.bigMMH)
-      .setScrollFactor(0).setDepth(9001);
-
-    const bigBorder = this.add.graphics()
-      .setScrollFactor(0).setDepth(9002);
-    bigBorder.lineStyle(3, 0x22c55e, 0.9);
-    bigBorder.strokeRect(cx - this.bigMMW / 2, cy - this.bigMMH / 2, this.bigMMW, this.bigMMH);
-
-    this.bigMMDots = this.add.graphics()
-      .setScrollFactor(0).setDepth(9003);
-
-    // Texto de fechar
-    const bigCloseText = this.add.text(cx, cy + this.bigMMH / 2 + 18, 'CLIQUE PARA FECHAR', {
-      fontFamily: 'monospace', fontSize: '12px', color: '#aaaaaa',
-    }).setOrigin(0.5).setScrollFactor(0).setDepth(9004);
-
-    this.bigMMBg.setVisible(false);
-    this.bigMMImg.setVisible(false);
-    bigBorder.setVisible(false);
-    this.bigMMDots.setVisible(false);
-    bigCloseText.setVisible(false);
-
-    // Fechar com ESC
-    this.input.keyboard!.on('keydown-ESC', () => {
-      if (this.bigMinimapOpen) {
-        this.bigMinimapOpen = false;
-        this.bigMMBg.setVisible(false);
-        this.bigMMImg.setVisible(false);
-        bigBorder.setVisible(false);
-        this.bigMMDots.setVisible(false);
-        bigCloseText.setVisible(false);
-        closeBgZone.disableInteractive();
-      }
-    });
-
-    // Fechar clicando fora do mapa expandido
-    const closeBgZone = this.add.zone(cx, cy, this.cameras.main.width, this.cameras.main.height)
-      .setScrollFactor(0).setDepth(8999);
-    closeBgZone.on('pointerdown', (p: Phaser.Input.Pointer) => {
-      if (!this.bigMinimapOpen) return;
-      const hw = this.bigMMW / 2;
-      const hh = this.bigMMH / 2;
-      if (p.x < cx - hw || p.x > cx + hw || p.y < cy - hh || p.y > cy + hh) {
-        this.bigMinimapOpen = false;
-        this.bigMMBg.setVisible(false);
-        this.bigMMImg.setVisible(false);
-        bigBorder.setVisible(false);
-        this.bigMMDots.setVisible(false);
-        bigCloseText.setVisible(false);
-        closeBgZone.disableInteractive();
-      }
-    });
-    this.events.on('bigmap-open', () => {
-      closeBgZone.setInteractive({ useHandCursor: false });
-    });
-
-    // Inicializar NPCs (dados do index.html legado)
-    this.npcs.push(new NPC(this, 5744, 2750, 'npc-1', [
-      [
-        "Sebastião: Whisper Valley guarda segredos que nem o vento ousa contar...",
-        "Sebastião: À noite, as vozes chamam do lago.",
-        "Sebastião: Você escuta se ficar em silêncio por tempo demais."
-      ],
-      [
-        "Sebastião: Foi assim que Daniel se perdeu... o lago o levou.",
-        "Sebastião: Cuidado, forasteiro. O lago está com fome."
-      ],
-      [
-        "Sebastião: Não olhe para a água por muito tempo."
-      ]
-    ]));
-    this.npcs.push(new NPC(this, 3384, 2500, 'npc-2', [
-      [
-        "João: Os moradores... eles não são mais os mesmos.",
-        "João: Olhos que não piscam... sorrisos que não alcançam o rosto."
-      ],
-      [
-        "João: Dizem que Sofia tentou ir embora... mas acabou morrendo entre as árvores.",
-        "João: Não confie nas árvores. Elas sussurram mentiras."
-      ],
-      [
-        "João: Eles estão nos observando..."
-      ]
-    ]));
-    this.npcs.push(new NPC(this, 6064, 1270, 'npc-3', [
-      [
-        "Ana: Abraxas... esse nome ainda ecoa aqui.",
-        "Ana: Alguns o chamam de deus. Outros, de punição."
-      ],
-      [
-        "Ana: Jonas... ele acreditou demais. E agora está em silêncio eterno como o resto.",
-        "Ethan: Abraxas outra vez...",
-        "Ethan: Todos falam desse nome como se fosse uma sombra viva."
-      ],
-      [
-        "Ethan: Parece que cheguei mais perto do que devia.",
-        "Ana: Que os deuses antigos tenham piedade de nós."
-      ]
-    ]));
-    this.npcs.push(new NPC(this, 2554, 1010, 'npc-4', [
-      [
-        "Weverson: Você é novo por aqui, não é?!",
-        "Weverson: Então escute bem... há algo que domina essa cidade."
-      ],
-      [
-        "Weverson: Uma seita... chamam de Abraxas.",
-        "Weverson: Eles observam tudo. E não gostam de forasteiros curiosos."
-      ],
-      [
-        "Weverson: Tome cuidado... nem todos que sorriem aqui são humanos por completo."
-      ]
-    ]));
-    this.npcs.push(new NPC(this, 3064, 4990, 'npc-5', [
-      [
-        "Helena: A seita pode ser vencida... mas não com força.",
-        "Helena: Há um item... antigo. Escondido onde a névoa toca o chão."
-      ],
-      [
-        "Helena: Miguel... ele também o procurava.",
-        "Ethan: Miguel também...?",
-        "Ethan: Então ele realmente esteve aqui."
-      ],
-      [
-        "Ethan: O que você estava tentando me mostrar, amigo?",
-        "Helena: Siga o caminho que ele deixou."
-      ]
-    ]));
-
-    // Colisão do player com os NPCs
+    // Colisão do player com os NPCs e NPCs com o cenário procedural
     this.physics.add.collider(this.player, this.npcs);
-    // Colisão dos NPCs com o cenário
-    this.physics.add.collider(this.npcs, this.collisionLayer);
+    this.physics.add.collider(this.npcs, this.worldColliders);
 
-    // Inicializar Inventário e Itens
+    // Inicializar Inventário e Itens (texturas pixel-art 100% procedurais)
+    registerProceduralItemTextures(this);
     this.inventory = new Inventory(this);
     Object.assign(window, { inventario: this.inventory });
-    // Para simplificar, estamos criando texturas placeholder para os itens caso não existam as imagens
-    // Os assets eram: 'pedra', 'flor', 'calice', 'pena', 'reliquia'
     this.items.push(new Item(this, 2500, 1250, 'Pedra', 'pedra'));
     this.items.push(new Item(this, 8500, 5400, 'Flor', 'flor'));
     this.items.push(new Item(this, 6030, 700, 'Cálice', 'calice'));
@@ -359,192 +197,320 @@ export default class GameScene extends Phaser.Scene {
     // Inicializar Zonas de Evento (Cutscenes do mapa)
     this.eventZones = [
       {
-        id: 'pousada', x: 6100, y: 2600, w: 200, h: 200, triggered: false,
+        id: 'pousada',
+        x: 6100,
+        y: 2600,
+        w: 200,
+        h: 200,
+        triggered: false,
         sequence: [
-          { type: 'image', imageKey: 'cena-5', texts: [
-            "Ethan: Estranho... não há ninguém aqui dentro.",
-            "Ethan: É melhor eu me aproximar do balcão."
-          ]},
-          { type: 'image', imageKey: 'cena-6', texts: [
-            "Ethan: Um bilhete...? O que é isso?",
-            "Ethan: 'Bem-vindo à Whisper Valley, Ethan... estávamos te esperando'.",
-            "Ethan: Quem escreveu isso... e como sabia que eu viria?"
-          ]}
-        ]
+          {
+            type: 'image',
+            imageKey: 'cena-5',
+            texts: [
+              'Ethan: Estranho... não há ninguém aqui dentro.',
+              'Ethan: É melhor eu me aproximar do balcão.',
+            ],
+          },
+          {
+            type: 'image',
+            imageKey: 'cena-6',
+            texts: [
+              'Ethan: Um bilhete...? O que é isso?',
+              "Ethan: 'Bem-vindo à Whisper Valley, Ethan... estávamos te esperando'.",
+              'Ethan: Quem escreveu isso... e como sabia que eu viria?',
+            ],
+          },
+        ],
       },
       {
-        id: 'igreja', x: 5450, y: 900, w: 200, h: 200, triggered: false,
+        id: 'igreja',
+        x: 5450,
+        y: 900,
+        w: 200,
+        h: 200,
+        triggered: false,
         sequence: [
-          { type: 'image', imageKey: 'cena-7', texts: [
-            "Ethan: Que lugar é esse...? Uma igreja...",
-            "Ethan: Estranho... não parece uma igreja comum.",
-            "Ethan: Esses símbolos... nunca vi nada assim. Tem algo de errado aqui.",
-            "Ethan: Hmm... o que é isso? Há uma frase na frente...",
-            "Ethan: Parece algum tipo de enigma..."
-          ]}
-        ]
+          {
+            type: 'image',
+            imageKey: 'cena-7',
+            texts: [
+              'Ethan: Que lugar é esse...? Uma igreja...',
+              'Ethan: Estranho... não parece uma igreja comum.',
+              'Ethan: Esses símbolos... nunca vi nada assim. Tem algo de errado aqui.',
+              'Ethan: Hmm... o que é isso? Há uma frase na frente...',
+              'Ethan: Parece algum tipo de enigma...',
+            ],
+          },
+        ],
       },
       {
-        id: 'cemiterio', x: 2900, y: 200, w: 1100, h: 550, triggered: false,
+        id: 'cemiterio',
+        x: 2900,
+        y: 200,
+        w: 1100,
+        h: 550,
+        triggered: false,
         sequence: [
-          { type: 'image', imageKey: 'cena-8', texts: [
-            "Ethan: Não gosto do aspecto disto.",
-            "(Observando o cemitério e a torre ao longe.)",
-            "Ethan: Tem sete lápides. Quatro com nomes ilegíveis, e três...",
-            "Ethan: ...estas estão completamente em branco.",
-            "Ethan: Isto não foi um acidente."
-          ]}
-        ]
+          {
+            type: 'image',
+            imageKey: 'cena-8',
+            texts: [
+              'Ethan: Não gosto do aspecto disto.',
+              '(Observando o cemitério e a torre ao longe.)',
+              'Ethan: Tem sete lápides. Quatro com nomes ilegíveis, e três...',
+              'Ethan: ...estas estão completamente em branco.',
+              'Ethan: Isto não foi um acidente.',
+            ],
+          },
+        ],
       },
       {
-        id: 'lago', x: 5400, y: 5500, w: 400, h: 200, triggered: false,
+        id: 'lago',
+        x: 5400,
+        y: 5500,
+        w: 400,
+        h: 200,
+        triggered: false,
         sequence: [
-          { type: 'image', imageKey: 'cena-9', texts: [
-            "Ethan: A névoa está densa aqui.",
-            "Ethan: Silêncio absoluto... não ouço nada.",
-            "Ethan: O lago... parece um espelho negro, refletindo nada além da escuridão."
-          ]}
-        ]
+          {
+            type: 'image',
+            imageKey: 'cena-9',
+            texts: [
+              'Ethan: A névoa está densa aqui.',
+              'Ethan: Silêncio absoluto... não ouço nada.',
+              'Ethan: O lago... parece um espelho negro, refletindo nada além da escuridão.',
+            ],
+          },
+        ],
       },
       {
-        id: 'ruinas', x: 10250, y: 3400, w: 600, h: 600, triggered: false,
+        id: 'ruinas',
+        x: 10250,
+        y: 3400,
+        w: 600,
+        h: 600,
+        triggered: false,
         sequence: [
-          { type: 'image', imageKey: 'cena-10', texts: [
-            "Ethan: Mas o que é isso...? Ruínas em meio a este lugar... É de dar calafrios.",
-            "Ethan: Essas estátuas... e os pedestais. Eles não parecem estar aqui por acaso.",
-            "Ethan: Símbolos em cada um... Um de água, outro de folha ou broto, terra... e um tipo de espiral?",
-            "Ethan: Devem ser indicações. Cada pedestal pede por um item específico que corresponda ao seu símbolo.",
-            "Ethan: A chave para o que for que esteja aqui deve ser colocar os itens corretos em cada um deles. É o que eu tenho que fazer."
-          ]}
-        ]
-      }
+          {
+            type: 'image',
+            imageKey: 'cena-10',
+            texts: [
+              'Ethan: Mas o que é isso...? Ruínas em meio a este lugar... É de dar calafrios.',
+              'Ethan: Essas estátuas... e os pedestais. Eles não parecem estar aqui por acaso.',
+              'Ethan: Símbolos em cada um... Um de água, outro de folha ou broto, terra... e um tipo de espiral?',
+              'Ethan: Devem ser indicações. Cada pedestal pede por um item específico que corresponda ao seu símbolo.',
+              'Ethan: A chave para o que for que esteja aqui deve ser colocar os itens corretos em cada um deles. É o que eu tenho que fazer.',
+            ],
+          },
+        ],
+      },
     ];
 
-    // Iniciar UI
+    // Iniciar UI (que renderiza HUD, minimapa 1:1 e controles táteis mobile acima da câmera)
     this.scene.launch('UIScene');
+
+    // Trilha sonora procedural do jogo (a música nativa fica restrita à intro/cenas iniciais)
+    MusicManager.start();
+
+    // Reexibe HUD e controles mobile quando retornar de uma cutscene de evento
+    this.events.on(Phaser.Scenes.Events.RESUME, () => {
+      MobileInputSystem.resetMovement();
+      this.applyAdaptiveCamera(false);
+      this.scene.get('UIScene')?.events.emit('set-hud-visible', true);
+    });
+
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.scale.off('resize', this.handleResize, this);
+      this.game.canvas?.removeEventListener('wheel', this.handleCanvasWheel);
+      this.unsubZoomPreset?.();
+      this.unsubZoomPreset = undefined;
+      this.zoomTween?.stop();
+      MobileInputSystem.resetMovement();
+      MobileInputSystem.setInteractContext('none');
+      this.scene.stop('UIScene');
+    });
 
     // Finalizar o LoadingUI com a transição dramática e revelar a cena
     if (this.input.keyboard) this.input.keyboard.enabled = false;
     if (this.loadingUI) {
-        this.loadingUI.finish().then(() => {
-            if (this.input.keyboard) this.input.keyboard.enabled = true;
-        });
-    } else {
+      this.loadingUI.finish().then(() => {
+        this.loadingDone = true;
         if (this.input.keyboard) this.input.keyboard.enabled = true;
+      });
+    } else {
+      this.loadingDone = true;
+      if (this.input.keyboard) this.input.keyboard.enabled = true;
     }
   }
 
-  private updateMinimap() {
-    const g = this.minimapDots;
-    g.clear();
-    const mmTLX = this.mmCX - (colisoes[0].length * this.mmScale) / 2;
-    const mmTLY = this.mmCY - (colisoes.length * this.mmScale) / 2;
+  private handleResize(): void {
+    if (!this.cameras?.main || !this.worldMap) return;
+    this.cameras.main.setBounds(0, 0, this.worldMap.width, this.worldMap.height);
+    this.applyAdaptiveCamera(false);
+  }
 
-    const toMM = (wx: number, wy: number) => ({
-      x: mmTLX + (wx / TAM_BLOCO) * this.mmScale,
-      y: mmTLY + (wy / TAM_BLOCO) * this.mmScale,
-    });
+  private getZoomLimits(): { readonly min: number; readonly max: number } {
+    const worldMinW = this.worldMap ? this.scale.width / this.worldMap.width : 0.45;
+    const worldMinH = this.worldMap ? this.scale.height / this.worldMap.height : 0.45;
+    const min = Math.max(0.45, worldMinW, worldMinH);
+    const max = 2.1;
+    return { min, max };
+  }
 
-    // Player (branco)
-    const pp = toMM(this.player.x, this.player.y);
-    g.fillStyle(0xffffff, 1);
-    g.fillCircle(pp.x, pp.y, 3);
+  private handleCanvasWheel = (event: WheelEvent): void => {
+    if (!this.loadingDone || !this.scene.isActive() || this.scene.isPaused()) return;
+    if (this.isOverlayInteractionActive()) return;
 
-    // NPCs (amarelo)
-    for (const npc of this.npcs) {
-      const np = toMM(npc.x, npc.y);
-      g.fillStyle(0xfbbf24, 1);
-      g.fillCircle(np.x, np.y, 2);
-    }
+    const uiScene = this.scene.get('UIScene') as { bigMinimapOpen?: boolean } | undefined;
+    if (uiScene?.bigMinimapOpen) return;
 
-    // Itens (exceto relíquia) - cada um com sua cor
-    for (const item of this.items) {
-      if (item.coletado || item.nome === 'Relíquia') continue;
-      const ip = toMM(item.x, item.y);
-      let color = 0x38bdf8;
-      if (item.nome === 'Pedra') color = 0x888888;
-      else if (item.nome === 'Flor') color = 0xe879f9;
-      else if (item.nome === 'Cálice') color = 0xfbbf24;
-      else if (item.nome === 'Pena') color = 0x38bdf8;
-      g.fillStyle(color, 1);
-      g.fillCircle(ip.x, ip.y, 2);
+    if (event.deltaY === 0) return;
+    event.preventDefault();
+
+    const profile = MobileInputSystem.getViewportProfile(this.scale.width, this.scale.height);
+    const { min, max } = this.getZoomLimits();
+
+    // Suporta tanto roda de mouse em passos quanto trackpads contínuos
+    const normalizedDelta = Phaser.Math.Clamp(event.deltaY, -180, 180) / 120;
+    const zoomStep = Math.pow(1.14, -normalizedDelta);
+    const nextZoom = Phaser.Math.Clamp(
+      profile.cameraZoom * this.userZoomFactor * zoomStep,
+      min,
+      max
+    );
+
+    this.userZoomFactor = nextZoom / Math.max(0.01, profile.cameraZoom);
+    this.targetZoom = nextZoom;
+    this.zoomTween?.stop();
+    this.zoomTween = undefined;
+  };
+
+  /**
+   * Adapta zoom, suavidade e enquadramento da câmera automaticamente para
+   * Desktop, Mobile Retrato e Mobile Paisagem (com transição suave ao alternar o zoom).
+   */
+  private applyAdaptiveCamera(animate: boolean): void {
+    const cam = this.cameras?.main;
+    if (!cam || !this.player) return;
+
+    const profile = MobileInputSystem.getViewportProfile(this.scale.width, this.scale.height);
+    const { min, max } = this.getZoomLimits();
+    const desiredZoom = Phaser.Math.Clamp(profile.cameraZoom * this.userZoomFactor, min, max);
+    this.userZoomFactor = desiredZoom / Math.max(0.01, profile.cameraZoom);
+    this.targetZoom = desiredZoom;
+
+    cam.startFollow(this.player, true, profile.followLerp, profile.followLerp);
+    cam.setFollowOffset(0, profile.followOffsetY);
+
+    this.zoomTween?.stop();
+    if (animate) {
+      this.zoomTween = this.tweens.add({
+        targets: cam,
+        zoom: desiredZoom,
+        duration: 220,
+        ease: 'Sine.easeOut',
+      });
+    } else {
+      cam.setZoom(desiredZoom);
     }
   }
 
-  private drawBigMinimapDots() {
-    const g = this.bigMMDots;
-    const cx = this.cameras.main.width / 2;
-    const cy = this.cameras.main.height / 2;
-    const bigTLX = cx - (colisoes[0].length * this.bigMMScale) / 2;
-    const bigTLY = cy - (colisoes.length * this.bigMMScale) / 2;
+  public getPlayer(): Player | undefined {
+    return this.player;
+  }
 
-    const toBMM = (wx: number, wy: number) => ({
-      x: bigTLX + (wx / TAM_BLOCO) * this.bigMMScale,
-      y: bigTLY + (wy / TAM_BLOCO) * this.bigMMScale,
-    });
+  public getMinimapSnapshot(): MinimapSnapshot | null {
+    if (!this.worldMap || !this.player) return null;
+    return {
+      worldW: this.worldMap.width,
+      worldH: this.worldMap.height,
+      texW: this.worldMap.minimapTexW,
+      texH: this.worldMap.minimapTexH,
+      playerX: this.player.x,
+      playerY: this.player.y,
+      npcs: this.npcs,
+      items: this.items,
+    };
+  }
 
-    // Player (branco)
-    const pp = toBMM(this.player.x, this.player.y);
-    g.fillStyle(0xffffff, 1);
-    g.fillCircle(pp.x, pp.y, 5);
-
-    // NPCs (amarelo)
-    for (const npc of this.npcs) {
-      const np = toBMM(npc.x, npc.y);
-      g.fillStyle(0xfbbf24, 1);
-      g.fillCircle(np.x, np.y, 4);
-    }
-
-    // Itens (exceto relíquia)
-    for (const item of this.items) {
-      if (item.coletado || item.nome === 'Relíquia') continue;
-      const ip = toBMM(item.x, item.y);
-      let color = 0x38bdf8;
-      if (item.nome === 'Pedra') color = 0x888888;
-      else if (item.nome === 'Flor') color = 0xe879f9;
-      else if (item.nome === 'Cálice') color = 0xfbbf24;
-      else if (item.nome === 'Pena') color = 0x38bdf8;
-      g.fillStyle(color, 1);
-      g.fillCircle(ip.x, ip.y, 4);
-    }
+  public isOverlayInteractionActive(): boolean {
+    if (!this.loadingDone) return true;
+    if (this.puzzleManager?.isAnyModalOpen()) return true;
+    return this.npcs.some((npc) => npc.interagindo);
   }
 
   update(time: number, delta: number) {
-    // Se um puzzle modal está aberto, congelar player
+    // Animações sutis do cenário procedural (ondulação do lago e deriva da névoa)
+    this.worldMap.update(time);
+
+    // Interpolação suave do zoom controlado pelo scroll do mouse
+    const cam = this.cameras?.main;
+    if (cam && !this.zoomTween?.isPlaying() && Math.abs(cam.zoom - this.targetZoom) > 0.0008) {
+      const alpha = 1 - Math.exp(-Math.min(delta, 60) * 0.015);
+      const nextZoom = Phaser.Math.Linear(cam.zoom, this.targetZoom, alpha);
+      cam.setZoom(Math.abs(nextZoom - this.targetZoom) < 0.001 ? this.targetZoom : nextZoom);
+    }
+
+    if (!this.loadingDone) {
+      this.player.setIdle();
+      MobileInputSystem.endFrame();
+      return;
+    }
+
+    // Se um puzzle modal está aberto, congelar player em idle
     if (this.puzzleManager.isAnyModalOpen()) {
       this.player.active = false;
-      this.player.anims.stop();
-      (this.player.body as Phaser.Physics.Arcade.Body).setVelocity(0);
+      this.player.setIdle();
+      MobileInputSystem.setInteractContext('none');
+      MobileInputSystem.endFrame();
       return;
-    } else {
-      let interactingNPC = false;
-      for (const npc of this.npcs) {
-        npc.update(time, delta, this.player, this.spaceKey);
-        if (npc.interagindo) {
-          interactingNPC = true;
-        }
-      }
-      this.player.active = !interactingNPC;
     }
+
+    let interactingNPC = false;
+    let nearAnyNPC = false;
+    for (const npc of this.npcs) {
+      npc.update(time, delta, this.player, this.interactKey);
+      if (npc.interagindo) {
+        interactingNPC = true;
+      } else if (npc.isPlayerNear(this.player)) {
+        nearAnyNPC = true;
+      }
+    }
+    this.player.active = !interactingNPC;
 
     if (this.player.active) {
       this.player.update();
+    } else {
+      this.player.setIdle();
     }
 
     // Atualizar Puzzles
-    this.puzzleManager.update(this.player, this.spaceKey);
+    this.puzzleManager.update(this.player, this.interactKey);
 
     // Atualizar Itens
+    let nearAnyItem = false;
     for (const item of this.items) {
-      item.update(this.player, this.spaceKey, this.inventory);
+      item.update(this.player, this.interactKey, this.inventory);
+      if (item.isPlayerNear(this.player)) {
+        nearAnyItem = true;
+      }
     }
 
-    // Atualizar MiniMapa
-    this.updateMinimap();
-    if (this.bigMinimapOpen) {
-      this.bigMMDots.clear();
-      this.drawBigMinimapDots();
+    // Atualiza o contexto visual do botão de ação mobile
+    if (interactingNPC) {
+      MobileInputSystem.setInteractContext('advance', 'AVANÇAR');
+    } else if (nearAnyNPC) {
+      MobileInputSystem.setInteractContext('talk', 'FALAR');
+    } else if (this.puzzleManager.isPlayerNearAnyPuzzle(this.player)) {
+      MobileInputSystem.setInteractContext('inspect', 'EXAMINAR');
+    } else if (nearAnyItem) {
+      MobileInputSystem.setInteractContext('collect', 'COLETAR');
+    } else {
+      MobileInputSystem.setInteractContext('none', 'AÇÃO');
     }
+
+    MobileInputSystem.endFrame();
 
     // Checar Zonas de Evento
     for (const zone of this.eventZones) {
@@ -553,8 +519,14 @@ export default class GameScene extends Phaser.Scene {
         const py = this.player.y;
         if (px >= zone.x && px <= zone.x + zone.w && py >= zone.y && py <= zone.y + zone.h) {
           zone.triggered = true;
+          MobileInputSystem.resetMovement();
+          this.scene.get('UIScene')?.events.emit('set-hud-visible', false);
           this.scene.pause();
-          this.scene.launch('CutsceneScene', { sequence: zone.sequence, isResume: true, nextScene: 'GameScene' });
+          this.scene.launch('CutsceneScene', {
+            sequence: zone.sequence,
+            isResume: true,
+            nextScene: 'GameScene',
+          });
           return;
         }
       }
@@ -562,6 +534,7 @@ export default class GameScene extends Phaser.Scene {
 
     // Checar condição de final de jogo
     if (this.puzzleManager.areAllCompleted()) {
+      this.scene.stop('UIScene');
       this.scene.start('FinalScene', { inventory: this.inventory.itens });
     }
   }
@@ -600,6 +573,7 @@ export default class GameScene extends Phaser.Scene {
 
   applySaveData(data: SaveData): void {
     this.player.setPosition(data.player.x, data.player.y);
+    this.player.syncDepthAndShadow();
     this.player.hp = data.player.hp;
     this.player.maxHp = data.player.maxHp;
     this.inventory.itens = data.inventory.itens;
@@ -609,6 +583,8 @@ export default class GameScene extends Phaser.Scene {
       if (saved) {
         item.coletado = saved.coletado;
         item.setPosition(saved.x, saved.y);
+        item.setDepth(Math.round(saved.y + 24));
+        item.setVisible(!saved.coletado);
       }
     }
 
@@ -618,6 +594,7 @@ export default class GameScene extends Phaser.Scene {
         this.npcs[i].setHasSpoken(saved.hasSpoken);
         this.npcs[i].setSequenceIndex(saved.sequenceIndex);
         this.npcs[i].setPosition(saved.x, saved.y);
+        this.npcs[i].setDepth(Math.round(saved.y));
       }
     }
 

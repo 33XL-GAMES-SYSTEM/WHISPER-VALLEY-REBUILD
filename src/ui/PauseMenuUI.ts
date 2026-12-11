@@ -30,36 +30,36 @@ export default class PauseMenuUI extends DOMUIComponent {
     }
 
     private createUI(): void {
-        this.container.className = 'absolute inset-0 flex flex-col items-center justify-center bg-black/80 z-50 overflow-hidden hidden pointer-events-auto';
+        this.container.className = 'absolute inset-0 flex flex-col items-center justify-center bg-black/80 z-50 overflow-hidden hidden pointer-events-auto p-4';
 
         this.container.innerHTML = `
             <!-- Background florestal escuro -->
             <div class="absolute inset-0 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-green-950/40 via-green-950/60 to-black/90 pointer-events-none"></div>
             
-            <div class="relative z-20 flex flex-col items-center space-y-8 w-full max-w-sm p-8 bg-black/70 border-2 border-green-900/40 rounded backdrop-blur-sm shadow-[0_0_20px_rgba(0,0,0,0.9)]">
+            <div class="relative z-20 flex flex-col items-center space-y-4 sm:space-y-7 w-full max-w-sm max-h-[92dvh] overflow-y-auto touch-pan-y p-5 sm:p-8 bg-black/75 border-2 border-green-900/50 rounded-lg backdrop-blur-sm shadow-[0_0_20px_rgba(0,0,0,0.9)]">
                 
-                <h2 class="text-3xl font-pixel text-white tracking-widest mb-2 text-center w-full border-b border-green-800 pb-4">
+                <h2 class="text-xl sm:text-3xl font-pixel text-white tracking-widest text-center w-full border-b border-green-800 pb-3 sm:pb-4">
                     PAUSADO
                 </h2>
 
-                <div class="flex flex-col space-y-4 w-full text-center mt-4">
-                    <button id="pause-resume" class="text-xs py-3 group font-pixel text-slate-300 hover:text-green-400 transition-colors cursor-pointer border border-transparent hover:border-green-800/50 hover:bg-green-900/20 rounded">
+                <div class="flex flex-col space-y-2.5 sm:space-y-3.5 w-full text-center">
+                    <button id="pause-resume" class="min-h-[44px] text-xs sm:text-sm py-3 px-4 flex items-center justify-center group font-pixel text-slate-200 hover:text-green-400 active:bg-green-900/30 transition-colors cursor-pointer border border-transparent hover:border-green-800/50 hover:bg-green-900/20 rounded">
                         CONTINUAR
                     </button>
                     
-                    <button id="pause-save" class="text-xs py-3 group font-pixel text-slate-300 hover:text-green-400 transition-colors cursor-pointer border border-transparent hover:border-green-800/50 hover:bg-green-900/20 rounded">
+                    <button id="pause-save" class="min-h-[44px] text-xs sm:text-sm py-3 px-4 flex items-center justify-center group font-pixel text-slate-200 hover:text-green-400 active:bg-green-900/30 transition-colors cursor-pointer border border-transparent hover:border-green-800/50 hover:bg-green-900/20 rounded">
                         SALVAR JOGO
                     </button>
 
-                    <button id="pause-load" class="text-xs py-3 group font-pixel text-slate-300 hover:text-cyan-400 transition-colors cursor-pointer border border-transparent hover:border-cyan-800/50 hover:bg-cyan-900/20 rounded">
+                    <button id="pause-load" class="min-h-[44px] text-xs sm:text-sm py-3 px-4 flex items-center justify-center group font-pixel text-slate-200 hover:text-cyan-400 active:bg-cyan-900/30 transition-colors cursor-pointer border border-transparent hover:border-cyan-800/50 hover:bg-cyan-900/20 rounded">
                         CARREGAR JOGO
                     </button>
 
-                    <button id="pause-settings" class="text-xs py-3 group font-pixel text-slate-300 hover:text-green-400 transition-colors cursor-pointer border border-transparent hover:border-green-800/50 hover:bg-green-900/20 rounded">
+                    <button id="pause-settings" class="min-h-[44px] text-xs sm:text-sm py-3 px-4 flex items-center justify-center group font-pixel text-slate-200 hover:text-green-400 active:bg-green-900/30 transition-colors cursor-pointer border border-transparent hover:border-green-800/50 hover:bg-green-900/20 rounded">
                         CONFIGURAÇÕES
                     </button>
                     
-                    <button id="pause-mainmenu" class="text-xs py-3 group font-pixel text-red-500/80 hover:text-red-400 transition-colors cursor-pointer border border-transparent hover:border-red-900/50 hover:bg-red-900/20 rounded mt-4 pt-2">
+                    <button id="pause-mainmenu" class="min-h-[44px] text-xs sm:text-sm py-3 px-4 flex items-center justify-center group font-pixel text-red-400 hover:text-red-300 active:bg-red-900/30 transition-colors cursor-pointer border border-transparent hover:border-red-900/50 hover:bg-red-900/20 rounded mt-2">
                         VOLTAR AO MENU
                     </button>
                 </div>

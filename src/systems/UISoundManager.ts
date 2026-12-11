@@ -121,29 +121,29 @@ export default class UISoundManager {
                 this.typeSynth.oscillator.type = "square";
                 this.typeSynth.envelope.attack = 0.005;
             } 
-            else if (speaker.includes("sebastião")) {
-                // Sebastião: Voz áspera, idoso desconfiado. Sawtooth bem grave.
+            else if (speaker.includes("sebastian")) {
+                // Sebastian: Voz áspera, idoso desconfiado. Sawtooth bem grave.
                 this.currentVoice = { pitches: ["G2", "A2"], duration: "64n" };
                 this.typeSynth.oscillator.type = "sawtooth";
                 this.typeSynth.envelope.attack = 0.02; 
             } 
-            else if (speaker.includes("joão")) {
-                // João: Assustado, fala rápida. Triangle um pouco mais agudo.
-                this.currentVoice = { pitches: ["A3", "B3"], duration: "128n" };
-                this.typeSynth.oscillator.type = "triangle";
-                this.typeSynth.envelope.attack = 0.005; 
-            }
-            else if (speaker.includes("ana") || speaker.includes("helena") || speaker.includes("sofia")) {
-                // Mulheres/Fantasmas: Voz espectral, arrastada. Sine wave pura.
-                this.currentVoice = { pitches: ["C4", "E4"], duration: "32n" };
-                this.typeSynth.oscillator.type = "sine";
-                this.typeSynth.envelope.attack = 0.05; 
-            }
-            else if (speaker.includes("weverson") || speaker.includes("jonas")) {
+            else if (speaker.includes("weverton") || speaker.includes("johnathan")) {
                 // Cultistas/Severos: Som seco, quase percussivo. Square grave.
                 this.currentVoice = { pitches: ["C2", "D2"], duration: "128n" };
                 this.typeSynth.oscillator.type = "square";
                 this.typeSynth.envelope.attack = 0.001; 
+            }
+            else if (speaker.includes("john")) {
+                // John: Assustado, fala rápida. Triangle um pouco mais agudo.
+                this.currentVoice = { pitches: ["A3", "B3"], duration: "128n" };
+                this.typeSynth.oscillator.type = "triangle";
+                this.typeSynth.envelope.attack = 0.005; 
+            }
+            else if (speaker.includes("annie") || speaker.includes("helen") || speaker.includes("sophie")) {
+                // Mulheres/Fantasmas: Voz espectral, arrastada. Sine wave pura.
+                this.currentVoice = { pitches: ["C4", "E4"], duration: "32n" };
+                this.typeSynth.oscillator.type = "sine";
+                this.typeSynth.envelope.attack = 0.05; 
             }
             else {
                 // Outro NPC genérico

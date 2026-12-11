@@ -1,417 +1,431 @@
-// @ts-nocheck
-// lakePuzzle.js
-// Puzzle do Lago — versão com duas caixas (área de montagem + peças soltas)
+import {
+  getLakePuzzleTileDataUrls,
+  LAKE_PUZZLE_COLS,
+  LAKE_PUZZLE_ROWS,
+} from '../procedural/lakePuzzleArtGenerator';
+
+interface PuzzlePlayerLike {
+  x: number;
+  y: number;
+  largura?: number;
+  altura?: number;
+  displayWidth?: number;
+  displayHeight?: number;
+}
+
+interface LakeInitOptions {
+  x?: number;
+  y?: number;
+  w?: number;
+  h?: number;
+  orientationVisible?: boolean;
+}
+
+interface LakePiece {
+  index: number;
+  src: string;
+  el: HTMLImageElement;
+  fixed: boolean;
+}
+
+interface LakeModalDom {
+  overlay: HTMLDivElement;
+  gridWrap: HTMLDivElement;
+  scrambleWrap: HTMLDivElement;
+  pieces: LakePiece[];
+}
 
 export const LakePuzzle = (function () {
   const state = {
-    x: 0, y: 0, w: 200, h: 200,
+    x: 0,
+    y: 0,
+    w: 200,
+    h: 200,
     orientationVisible: true,
     completed: false,
     modalOpen: false,
-    dom: null
+    dom: null as LakeModalDom | null,
   };
 
-  const ROWS = 4;
-  const COLS = 4;
-  const IMAGE_PATHS = [
-    "assets/images/world/row-1-column-1.png",
-    "assets/images/world/row-1-column-2.png",
-    "assets/images/world/row-1-column-3.png",
-    "assets/images/world/row-1-column-4.png",
-    "assets/images/world/row-2-column-1.png",
-    "assets/images/world/row-2-column-2.png",
-    "assets/images/world/row-2-column-3.png",
-    "assets/images/world/row-2-column-4.png",
-    "assets/images/world/row-3-column-1.png",
-    "assets/images/world/row-3-column-2.png",
-    "assets/images/world/row-3-column-3.png",
-    "assets/images/world/row-3-column-4.png",
-    "assets/images/world/row-4-column-1.png",
-    "assets/images/world/row-4-column-2.png",
-    "assets/images/world/row-4-column-3.png",
-    "assets/images/world/row-4-column-4.png"
-  ];
+  const ROWS = LAKE_PUZZLE_ROWS;
+  const COLS = LAKE_PUZZLE_COLS;
 
-  function createEl(tag, css = {}) {
+  function createEl<K extends keyof HTMLElementTagNameMap>(
+    tag: K,
+    css: Partial<CSSStyleDeclaration> = {}
+  ): HTMLElementTagNameMap[K] {
     const e = document.createElement(tag);
     Object.assign(e.style, css);
     return e;
   }
 
-  function createModal() {
+  function computeBoardSize(): { boardSize: number; trayW: number; trayH: number; stacked: boolean } {
+    const vw = typeof window !== 'undefined' ? window.innerWidth : 1200;
+    const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
+    const stacked = vw < 820;
+    if (stacked) {
+      const maxDim = Math.min(vw - 44, Math.floor(vh * 0.44), 360);
+      const boardSize = Math.max(224, Math.floor(maxDim / COLS) * COLS);
+      const trayH = Math.max(150, Math.min(220, Math.floor(vh * 0.25)));
+      return { boardSize, trayW: boardSize, trayH, stacked: true };
+    }
+    const maxDim = Math.min(Math.floor(vh * 0.68), Math.floor((vw - 120) * 0.56), 520);
+    const boardSize = Math.max(320, Math.floor(maxDim / COLS) * COLS);
+    const trayW = Math.min(360, Math.max(220, Math.floor(boardSize * 0.68)));
+    return { boardSize, trayW, trayH: boardSize, stacked: false };
+  }
+
+  function createModal(): LakeModalDom {
     if (state.dom) return state.dom;
 
-    const overlay = createEl("div", {
-      position: "fixed", left: "0", top: "0", width: "100%", height: "100%",
-      display: "flex", alignItems: "center", justifyContent: "center",
-      backgroundColor: "rgba(0,0,0,0.8)", zIndex: 10000, visibility: "hidden"
+    const tileUrls = getLakePuzzleTileDataUrls();
+    const { boardSize, trayW, trayH, stacked } = computeBoardSize();
+    const pieceW = boardSize / COLS;
+    const pieceH = boardSize / ROWS;
+
+    const overlay = createEl('div', {
+      position: 'fixed',
+      inset: '0',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: '10px',
+      backgroundColor: 'rgba(3, 8, 14, 0.84)',
+      backdropFilter: 'blur(2px)',
+      zIndex: '10000',
+      visibility: 'hidden',
+    });
+    overlay.id = 'lake-puzzle-modal';
+
+    const box = createEl('div', {
+      background: 'linear-gradient(180deg, #0f1b24 0%, #081017 100%)',
+      border: '2px solid #3f6b82',
+      borderRadius: '10px',
+      boxShadow: '0 14px 40px rgba(0,0,0,0.85)',
+      padding: '14px 16px',
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'center',
+      gap: '10px',
+      color: '#e2f1f8',
+      fontFamily: 'monospace',
+      maxWidth: '96vw',
+      maxHeight: '95dvh',
+      overflow: 'hidden',
     });
 
-    const box = createEl("div", {
-      background: "#111", border: "2px solid #ccc", borderRadius: "10px",
-      padding: "16px", display: "flex", gap: "16px", flexWrap: "wrap", justifyContent: "center",
-      color: "white", fontFamily: "monospace", maxWidth: "1100px"
+    const title = createEl('h2', {
+      width: '100%',
+      textAlign: 'center',
+      margin: '0',
+      fontSize: stacked ? '14px' : '17px',
+      color: '#d2f0ff',
+    });
+    title.innerText = 'Monte a imagem da Pedra do Lago';
+
+    const workRow = createEl('div', {
+      display: 'flex',
+      flexDirection: stacked ? 'column' : 'row',
+      gap: '12px',
+      alignItems: 'center',
+      justifyContent: 'center',
     });
 
-    const title = createEl("h2", { width: "100%", textAlign: "center", margin: "0 0 8px 0" });
-    title.innerText = "Monte a imagem da pedra do lago";
-
-    const gridWrap = createEl("div", {
-      position: "relative", width: "608px", height: "608px",
-      background: "#222", border: "1px solid #333"
-      
+    const gridWrap = createEl('div', {
+      position: 'relative',
+      width: `${boardSize}px`,
+      height: `${boardSize}px`,
+      background: '#0a141c',
+      border: '2px solid #2b5066',
+      boxShadow: 'inset 0 0 22px rgba(46, 168, 201, 0.14)',
+      touchAction: 'none',
     });
-        // desenha as grades de montagem (4x4)
+
     for (let r = 1; r < ROWS; r++) {
-    const line = createEl("div", {
-        position: "absolute",
-        top: `${(608 / ROWS) * r}px`,
-        left: "0",
-        width: "100%",
-        height: "1px",
-        background: "rgba(255,255,255,0.1)"
-    });
-    gridWrap.appendChild(line);
+      const line = createEl('div', {
+        position: 'absolute',
+        top: `${pieceH * r}px`,
+        left: '0',
+        width: '100%',
+        height: '1px',
+        background: 'rgba(130, 210, 240, 0.18)',
+        pointerEvents: 'none',
+      });
+      gridWrap.appendChild(line);
     }
-
     for (let c = 1; c < COLS; c++) {
-    const line = createEl("div", {
-        position: "absolute",
-        left: `${(608 / COLS) * c}px`,
-        top: "0",
-        width: "1px",
-        height: "100%",
-        background: "rgba(255,255,255,0.1)"
-    });
-    gridWrap.appendChild(line);
+      const line = createEl('div', {
+        position: 'absolute',
+        left: `${pieceW * c}px`,
+        top: '0',
+        width: '1px',
+        height: '100%',
+        background: 'rgba(130, 210, 240, 0.18)',
+        pointerEvents: 'none',
+      });
+      gridWrap.appendChild(line);
     }
 
-
-    const scrambleWrap = createEl("div", {
-      position: "relative", width: "400px", height: "608px",
-      border: "1px dashed #333", background: "#191919"
+    const scrambleWrap = createEl('div', {
+      position: 'relative',
+      width: `${trayW}px`,
+      height: `${trayH}px`,
+      border: '1px dashed #3d6378',
+      background: '#0a131a',
+      borderRadius: '6px',
+      touchAction: 'none',
     });
 
-    const fecharBtn = document.createElement("button");
-    fecharBtn.innerText = "Fechar";
-    Object.assign(fecharBtn.style, {
-      padding: "8px 14px", borderRadius: "6px", cursor: "pointer",
-      border: "none", background: "#444", color: "white", width: "100px"
+    const fecharBtn = createEl('button', {
+      padding: '8px 18px',
+      borderRadius: '6px',
+      cursor: 'pointer',
+      border: '1px solid #3c596b',
+      background: '#172633',
+      color: '#e2f1f8',
+      fontFamily: 'monospace',
     });
+    fecharBtn.innerText = 'Fechar';
 
-    const bottom = createEl("div", {
-      display: "flex", justifyContent: "center", width: "100%", marginTop: "10px"
-    });
-    bottom.appendChild(fecharBtn);
-
+    workRow.appendChild(gridWrap);
+    workRow.appendChild(scrambleWrap);
     box.appendChild(title);
-    box.appendChild(gridWrap);
-    box.appendChild(scrambleWrap);
-    box.appendChild(bottom);
+    box.appendChild(workRow);
+    box.appendChild(fecharBtn);
     overlay.appendChild(box);
     document.body.appendChild(overlay);
 
-    // criar peças
-    const pieceW = 608 / COLS;
-    const pieceH = 608 / ROWS;
+    const pieces: LakePiece[] = [];
+    const indices = Array.from({ length: ROWS * COLS }, (_, i) => i).sort(
+      () => Math.random() - 0.5
+    );
 
-    const pieces = IMAGE_PATHS.map((src, i) => ({
-      index: i, src, el: null
-    }));
+    const maxSpawnX = Math.max(4, trayW - pieceW - 4);
+    const maxSpawnY = Math.max(4, trayH - pieceH - 4);
 
-    const shuffled = pieces.slice().sort(() => Math.random() - 0.5);
-
-    shuffled.forEach((p) => {
-      const img = document.createElement("img");
-      img.src = p.src;
+    indices.forEach((index) => {
+      const src = tileUrls[index] || '';
+      const img = document.createElement('img');
+      img.src = src;
       img.draggable = false;
+      img.alt = `peça-${index + 1}`;
       Object.assign(img.style, {
-        position: "absolute",
+        position: 'absolute',
         width: `${pieceW}px`,
         height: `${pieceH}px`,
-        left: `${Math.random() * (scrambleWrap.clientWidth - pieceW)}px`,
-        top: `${Math.random() * (scrambleWrap.clientHeight - pieceH)}px`,
-        cursor: "grab",
-        zIndex: 10
+        left: `${4 + Math.random() * maxSpawnX}px`,
+        top: `${4 + Math.random() * maxSpawnY}px`,
+        cursor: 'grab',
+        zIndex: '10',
+        imageRendering: 'pixelated',
+        userSelect: 'none',
+        touchAction: 'none',
+        boxShadow: '0 2px 8px rgba(0,0,0,0.65)',
+        outline: '1px solid rgba(158, 245, 255, 0.2)',
       });
+      const piece: LakePiece = { index, src, el: img, fixed: false };
       scrambleWrap.appendChild(img);
-      makeDraggable(img, [scrambleWrap, gridWrap], p, pieceW, pieceH);
-      p.el = img;
+      makeDraggable(piece, [scrambleWrap, gridWrap], pieceW, pieceH);
+      pieces.push(piece);
     });
 
-    fecharBtn.addEventListener("click", hideModal);
+    fecharBtn.addEventListener('click', hideModal);
 
     state.dom = { overlay, gridWrap, scrambleWrap, pieces };
     return state.dom;
   }
 
-  
+  function makeDraggable(
+    piece: LakePiece,
+    containers: [HTMLDivElement, HTMLDivElement],
+    pieceW: number,
+    pieceH: number
+  ) {
+    const el = piece.el;
+    let dragging = false;
+    let activePointerId: number | null = null;
+    let offsetX = 0;
+    let offsetY = 0;
 
-function makeDraggable(el, containers, piece, pieceW, pieceH) {
-  let dragging = false,
-      offsetX = 0,
-      offsetY = 0,
-      currentParent = containers[0];
+    const clampToViewport = (gx: number, gy: number) => {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      return {
+        x: Math.max(4, Math.min(vw - pieceW - 4, gx)),
+        y: Math.max(4, Math.min(vh - pieceH - 4, gy)),
+      };
+    };
 
-  // -- Ajuste aqui a folga (em pixels).
-  // MARGEM > 0 permite sair um pouco do canvas; MARGEM = 0 bloqueia exatamente na borda.
-  const MARGEM = 20;
+    el.addEventListener('pointerdown', (e) => {
+      if (piece.fixed) return;
+      dragging = true;
+      activePointerId = e.pointerId;
+      el.setPointerCapture?.(e.pointerId);
+      el.style.cursor = 'grabbing';
+      el.style.zIndex = '1000';
 
-  function getCanvasRect() {
-    const c = document.getElementById("meu_canvas");
-    return c ? c.getBoundingClientRect() : null;
-  }
-
-  // converte uma posição global (x,y) para uma posição que esteja clampada ao canvas,
-  // considerando o tamanho do elemento e a margem MARGEM
-  function clampToCanvas(globalX, globalY, elWidth = el.offsetWidth, elHeight = el.offsetHeight) {
-    const canvasRect = getCanvasRect();
-    if (!canvasRect) return { x: globalX, y: globalY };
-
-    const minGL = canvasRect.left - MARGEM;
-    const minGT = canvasRect.top - MARGEM;
-    const maxGL = canvasRect.right - elWidth + MARGEM;
-    const maxGT = canvasRect.bottom - elHeight + MARGEM;
-
-    let gx = globalX;
-    let gy = globalY;
-
-    if (gx < minGL) gx = minGL;
-    if (gy < minGT) gy = minGT;
-    if (gx > maxGL) gx = maxGL;
-    if (gy > maxGT) gy = maxGT;
-
-    return { x: gx, y: gy };
-  }
-
-  el.addEventListener("mousedown", (e) => {
-    if (el.fixed) return;
-    dragging = true;
-    el.style.cursor = "grabbing";
-    el.style.zIndex = 1000;
-
-    const parentRect = el.parentElement.getBoundingClientRect();
-    const left = parseFloat(el.style.left || "0");
-    const top = parseFloat(el.style.top || "0");
-    offsetX = e.clientX - (parentRect.left + left);
-    offsetY = e.clientY - (parentRect.top + top);
-
-    e.preventDefault();
-  });
-
-  window.addEventListener("mousemove", (e) => {
-    if (!dragging) return;
-
-    // posição desejada em coordenadas globais
-    let desiredGlobalLeft = e.clientX - offsetX;
-    let desiredGlobalTop  = e.clientY - offsetY;
-
-    // aplica clamp ao canvas com margem
-    const clamped = clampToCanvas(desiredGlobalLeft, desiredGlobalTop);
-    desiredGlobalLeft = clamped.x;
-    desiredGlobalTop  = clamped.y;
-
-    // converte para coordenadas do parent atual
-    const parentRect = el.parentElement.getBoundingClientRect();
-    const newLeft = desiredGlobalLeft - parentRect.left;
-    const newTop  = desiredGlobalTop  - parentRect.top;
-
-    el.style.left = `${newLeft}px`;
-    el.style.top  = `${newTop}px`;
-  });
-
-  window.addEventListener("mouseup", (e) => {
-    if (!dragging) return;
-    dragging = false;
-    el.style.cursor = "grab";
-    el.style.zIndex = 10;
-
-    // encontra container sob o mouse
-    const overContainer = containers.find(c => {
-      const rect = c.getBoundingClientRect();
-      return (
-        e.clientX >= rect.left &&
-        e.clientX <= rect.right &&
-        e.clientY >= rect.top &&
-        e.clientY <= rect.bottom
-      );
+      const parentRect = el.parentElement?.getBoundingClientRect();
+      const curLeft = parseFloat(el.style.left || '0');
+      const curTop = parseFloat(el.style.top || '0');
+      offsetX = e.clientX - ((parentRect?.left ?? 0) + curLeft);
+      offsetY = e.clientY - ((parentRect?.top ?? 0) + curTop);
+      e.preventDefault();
     });
 
-    if (overContainer) {
-      overContainer.appendChild(el);
-      const rect = overContainer.getBoundingClientRect();
+    window.addEventListener('pointermove', (e) => {
+      if (!dragging || (activePointerId !== null && e.pointerId !== activePointerId)) return;
+      const clamped = clampToViewport(e.clientX - offsetX, e.clientY - offsetY);
+      const parentRect = el.parentElement?.getBoundingClientRect();
+      el.style.left = `${clamped.x - (parentRect?.left ?? 0)}px`;
+      el.style.top = `${clamped.y - (parentRect?.top ?? 0)}px`;
+    });
 
-      // posição final desejada (globais) e clamp
-      let desiredGlobalLeft = e.clientX - offsetX;
-      let desiredGlobalTop  = e.clientY - offsetY;
-      const clamped = clampToCanvas(desiredGlobalLeft, desiredGlobalTop, el.offsetWidth, el.offsetHeight);
-      desiredGlobalLeft = clamped.x;
-      desiredGlobalTop  = clamped.y;
+    window.addEventListener('pointerup', (e) => {
+      if (!dragging || (activePointerId !== null && e.pointerId !== activePointerId)) return;
+      dragging = false;
+      activePointerId = null;
+      el.style.cursor = 'grab';
+      el.style.zIndex = '10';
 
-      let left = desiredGlobalLeft - rect.left;
-      let top  = desiredGlobalTop  - rect.top;
+      const pieceCenterX = e.clientX - offsetX + pieceW * 0.5;
+      const pieceCenterY = e.clientY - offsetY + pieceH * 0.5;
+
+      const overContainer = containers.find((c) => {
+        const rect = c.getBoundingClientRect();
+        return (
+          pieceCenterX >= rect.left &&
+          pieceCenterX <= rect.right &&
+          pieceCenterY >= rect.top &&
+          pieceCenterY <= rect.bottom
+        );
+      });
+
+      const targetContainer = overContainer ?? containers[0];
+      targetContainer.appendChild(el);
+      const rect = targetContainer.getBoundingClientRect();
+      const clamped = clampToViewport(e.clientX - offsetX, e.clientY - offsetY);
+      const left = clamped.x - rect.left;
+      const top = clamped.y - rect.top;
 
       el.style.left = `${left}px`;
-      el.style.top  = `${top}px`;
-      currentParent = overContainer;
+      el.style.top = `${top}px`;
 
-      // encaixe na grade
-      if (overContainer === containers[1]) {
+      if (targetContainer === containers[1]) {
         const correctRow = Math.floor(piece.index / COLS);
         const correctCol = piece.index % COLS;
         const targetX = correctCol * pieceW;
         const targetY = correctRow * pieceH;
+        const snapRadius = Math.max(24, Math.round(pieceW * 0.32));
         const dist = Math.hypot(left - targetX, top - targetY);
 
-        if (dist < 30) {
+        if (dist < snapRadius) {
           el.style.left = `${targetX}px`;
           el.style.top = `${targetY}px`;
-          el.fixed = true;
-          el.style.cursor = "default";
-          el.style.pointerEvents = "none";
+          piece.fixed = true;
+          el.style.cursor = 'default';
+          el.style.pointerEvents = 'none';
+          el.style.zIndex = '5';
+          el.style.boxShadow = 'none';
+          el.style.outline = 'none';
           checkCompletion();
         }
       }
-    } else {
-      // devolve para o primeiro container (com clamp)
-      const parent = containers[0];
-      parent.appendChild(el);
-      const rect = parent.getBoundingClientRect();
-
-      let desiredGlobalLeft = e.clientX - offsetX;
-      let desiredGlobalTop  = e.clientY - offsetY;
-      const clamped = clampToCanvas(desiredGlobalLeft, desiredGlobalTop, el.offsetWidth, el.offsetHeight);
-      desiredGlobalLeft = clamped.x;
-      desiredGlobalTop  = clamped.y;
-
-      let left = desiredGlobalLeft - rect.left;
-      let top  = desiredGlobalTop  - rect.top;
-
-      el.style.left = `${left}px`;
-      el.style.top  = `${top}px`;
-      currentParent = parent;
-    }
-  });
-}
-
-
-
-
-function checkCompletion() {
-  const allFixed = state.dom.pieces.every(p => p.el.fixed);
-  if (allFixed && !state.completed) {
-    state.completed = true;
-
-    const message = document.createElement("div");
-    message.innerText = "A imagem se completa... algo muda no ar.";
-    Object.assign(message.style, {
-      position: "absolute",
-      top: "50%",
-      left: "50%",
-      transform: "translate(-50%, -50%)",
-      color: "#fff",
-      fontFamily: "monospace",
-      fontSize: "20px",
-      opacity: "0",
-      transition: "opacity 2s ease",
-      textShadow: "0 0 8px rgba(255,255,255,0.4)",
-      zIndex: "2000",
-      pointerEvents: "none",
     });
-
-    state.dom.overlay.appendChild(message);
-
-    // Fade in
-    requestAnimationFrame(() => (message.style.opacity = "1"));
-
-    // Fade out depois de 3s
-    setTimeout(() => (message.style.opacity = "0"), 3000);
-
-    // Fecha o puzzle suavemente
-    setTimeout(() => {
-      hideModal();
-      message.remove();
-    }, 5000);
   }
-}
 
+  function checkCompletion() {
+    if (!state.dom) return;
+    const allFixed = state.dom.pieces.every((p) => p.fixed);
+    if (allFixed && !state.completed) {
+      state.completed = true;
 
+      const message = createEl('div', {
+        position: 'absolute',
+        top: '50%',
+        left: '50%',
+        transform: 'translate(-50%, -50%)',
+        padding: '14px 22px',
+        borderRadius: '8px',
+        background: 'rgba(5, 14, 22, 0.92)',
+        border: '1px solid #7bd4e8',
+        color: '#e8fbff',
+        fontFamily: 'monospace',
+        fontSize: '18px',
+        textAlign: 'center',
+        opacity: '0',
+        transition: 'opacity 1.5s ease',
+        textShadow: '0 0 10px rgba(123, 212, 232, 0.55)',
+        zIndex: '2000',
+        pointerEvents: 'none',
+      });
+      message.innerText = 'A imagem se completa... algo muda no ar.';
 
+      state.dom.overlay.appendChild(message);
+      requestAnimationFrame(() => {
+        message.style.opacity = '1';
+      });
+      setTimeout(() => {
+        message.style.opacity = '0';
+      }, 2800);
+      setTimeout(() => {
+        hideModal();
+        message.remove();
+      }, 4500);
+    }
+  }
 
   function showModal() {
-  if (state.completed) return; // impede reabrir se já foi concluído
-  const dom = createModal();
-  dom.overlay.style.visibility = "visible";
-  state.modalOpen = true;
-}
+    if (state.completed) return;
+    const dom = createModal();
+    dom.overlay.style.visibility = 'visible';
+    state.modalOpen = true;
+  }
 
   function hideModal() {
     if (!state.dom) return;
-    
-    // Se modal fechar e puzzle não estava completo
-    if (!state.completed) {
-      state.completed = false; // garante que continua falso
-    }
-
-    state.dom.overlay.style.visibility = "hidden";
+    state.dom.overlay.style.visibility = 'hidden';
     state.modalOpen = false;
   }
 
   return {
-  init(opts = {}) {
-    Object.assign(state, opts);
-    state.completed = false;
-    state.modalOpen = false;
-  },
+    init(opts: LakeInitOptions = {}) {
+      if (typeof opts.x === 'number') state.x = opts.x;
+      if (typeof opts.y === 'number') state.y = opts.y;
+      if (typeof opts.w === 'number') state.w = opts.w;
+      if (typeof opts.h === 'number') state.h = opts.h;
+      if (typeof opts.orientationVisible === 'boolean') {
+        state.orientationVisible = opts.orientationVisible;
+      }
+      state.completed = false;
+      state.modalOpen = false;
+    },
 
-  draw(ctx, map, player) {
-    if (state.orientationVisible && !state.completed) {
-      const screenX = (state.x - map.cameraX) * map.zoom;
-      const screenY = (state.y - map.cameraY) * map.zoom;
-      const screenW = state.w * map.zoom;
-      const screenH = state.h * map.zoom;
-      ctx.save();
-      ctx.strokeStyle = "red";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(screenX, screenY, screenW, screenH);
-      ctx.restore();
-    }
+    playerInArea(player: PuzzlePlayerLike | null, _map?: unknown): boolean {
+      void _map;
+      if (!player) return false;
+      const px = player.x + (player.largura || player.displayWidth || 0) / 2;
+      const py = player.y + (player.altura || player.displayHeight || 0) / 2;
+      return (
+        px >= state.x &&
+        px <= state.x + state.w &&
+        py >= state.y &&
+        py <= state.y + state.h
+      );
+    },
 
-    if (!state.completed && !state.modalOpen && this.playerInArea(player, map)) {
-      const screenX = (state.x - map.cameraX) * map.zoom;
-      const screenY = (state.y - map.cameraY) * map.zoom;
-      const screenW = state.w * map.zoom;
+    showModal,
+    hideModal,
 
-      ctx.font = `${Math.max(10, 26 * map.zoom)}px monospace`;
-      ctx.fillStyle = "rgba(255, 255, 255, 1)";
-      ctx.textAlign = "center";
-      ctx.shadowColor = "rgba(255,255,255,0.2)";
-      ctx.shadowBlur = 6;
-      ctx.fillText("ESPAÇO para interagir", screenX + screenW / 2, screenY - 10);
-      ctx.shadowBlur = 0;
-    }
-  },
+    isCompleted() {
+      return state.completed;
+    },
 
-  playerInArea(player, map) {
-    const px = player.x + (player.largura || player.displayWidth || 0) / 2;
-    const py = player.y + (player.altura || player.displayHeight || 0) / 2;
-    return (px >= state.x && px <= state.x + state.w && py >= state.y && py <= state.y + state.h);
-  },
+    forceComplete() {
+      state.completed = true;
+    },
 
-  showModal,
-  hideModal,
-
-  isCompleted() {
-    return state.completed;
-  },
-
-  forceComplete() {
-    state.completed = true;
-  },
-
-  isModalOpen() {
+    isModalOpen() {
       return state.modalOpen;
-    }
-};
-
+    },
+  };
 })();

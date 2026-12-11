@@ -1,162 +1,215 @@
-// @ts-nocheck
-// cemeteryPuzzle.js
-// Versão simples e independente - adiciona um puzzle no mapa, desenha orientação (quadrado vermelho),
-// mostra "ESPAÇO para interagir" e abre modal com 3 inputs e botão verificar.
-// Uso: CemeteryPuzzle.init({x, y, w, h}); e chamar CemeteryPuzzle.draw(ctx, map, player) no loop de desenhar.
+import { getCemeteryTombstoneDataUrls } from '../procedural/puzzleSymbolsGenerator';
+
+interface PuzzlePlayerLike {
+  x: number;
+  y: number;
+  largura?: number;
+  altura?: number;
+  displayWidth?: number;
+  displayHeight?: number;
+}
+
+interface CemeteryInitOptions {
+  x?: number;
+  y?: number;
+  w?: number;
+  h?: number;
+  completed?: boolean;
+}
 
 export const CemeteryPuzzle = (function () {
   const STATE = {
-    active: false,        // se o puzzle está ativo no mundo
-    completed: false,     // se já foi resolvido
-    rect: { x: 0, y: 0, w: 64, h: 64 }, // área do puzzle (em coords do mapa)
-    showModal: false
+    active: false,
+    completed: false,
+    rect: { x: 0, y: 0, w: 64, h: 64 },
+    showModal: false,
   };
 
-  // nomes corretos na ordem dos campos 1-2-3
-  const CORRECT = ["sofia", "daniel", "jonas"];
+  const CORRECT_SLOTS: readonly (readonly string[])[] = [
+    ['sophie'],
+    ['danny'],
+    ['johnathan', 'jonathan'],
+  ];
+  const PROX_DIST = 130;
 
-  // distância de ativação em pixels (usada como "proximidade" alternativa)
-  const PROX_DIST = 130; // você pode ajustar
-
-  // cria o modal HTML (apenas uma vez)
   function createModal() {
-    if (document.getElementById("cemetery-puzzle-modal")) return;
+    if (document.getElementById('cemetery-puzzle-modal')) return;
 
-    const modal = document.createElement("div");
-    modal.id = "cemetery-puzzle-modal";
+    const tombstoneUrls = getCemeteryTombstoneDataUrls();
+
+    const modal = document.createElement('div');
+    modal.id = 'cemetery-puzzle-modal';
     Object.assign(modal.style, {
-      position: "fixed",
-      inset: "0",
-      display: "flex",
-      justifyContent: "center",
-      alignItems: "center",
-      background: "rgba(0,0,0,0.6)",
-      zIndex: 9999,
-      visibility: "hidden"
+      position: 'fixed',
+      inset: '0',
+      display: 'flex',
+      justifyContent: 'center',
+      alignItems: 'center',
+      padding: '12px',
+      background: 'rgba(4, 7, 11, 0.78)',
+      backdropFilter: 'blur(2px)',
+      zIndex: '9999',
+      visibility: 'hidden',
     });
 
-    const box = document.createElement("div");
+    const box = document.createElement('div');
     Object.assign(box.style, {
-      width: "700px",
-      maxWidth: "95%",
-      background: "#111",
-      border: "2px solid #444",
-      padding: "20px",
-      color: "#eee",
-      fontFamily: "Arial, sans-serif",
-      borderRadius: "8px",
-      boxShadow: "0 8px 30px rgba(0,0,0,0.7)"
+      width: 'min(700px, 95vw)',
+      maxHeight: '92dvh',
+      overflowY: 'auto',
+      background: 'linear-gradient(180deg, #151921 0%, #0c0f15 100%)',
+      border: '2px solid #556173',
+      padding: '20px',
+      color: '#e5ebf2',
+      fontFamily: 'monospace',
+      borderRadius: '10px',
+      boxShadow: '0 14px 36px rgba(0,0,0,0.82)',
     });
 
-    const title = document.createElement("h2");
-    title.innerText = "Escreva o nome daqueles que se foram.";
-    Object.assign(title.style, { marginTop: "0", color: "#f3f3f3", fontSize: "18px" });
+    const title = document.createElement('h2');
+    title.innerText = 'Escreva o nome daqueles que se foram.';
+    Object.assign(title.style, {
+      margin: '0 0 14px 0',
+      color: '#f1f5f9',
+      fontSize: '17px',
+      textAlign: 'center',
+    });
 
-    const inputsWrap = document.createElement("div");
-    Object.assign(inputsWrap.style, { display: "flex", gap: "10px", marginTop: "12px", marginBottom: "12px" });
+    const inputsWrap = document.createElement('div');
+    Object.assign(inputsWrap.style, {
+      display: 'grid',
+      gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+      gap: '12px',
+      marginBottom: '14px',
+    });
 
-    const inputs = [];
+    const inputs: HTMLInputElement[] = [];
     for (let i = 0; i < 3; i++) {
-      const input = document.createElement("input");
-      input.type = "text";
-      input.placeholder = `Nome`;
-      Object.assign(input.style, {
-        flex: "1",
-        padding: "10px",
-        fontSize: "16px",
-        borderRadius: "6px",
-        border: "1px solid #666",
-        background: "#222",
-        color: "#fff"
+      const col = document.createElement('div');
+      Object.assign(col.style, {
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        padding: '12px 10px',
+        borderRadius: '8px',
+        background: 'rgba(10, 14, 20, 0.65)',
+        border: '1px solid rgba(110, 128, 152, 0.3)',
       });
-      input.addEventListener('keydown', e => e.stopPropagation());
-      input.addEventListener('keyup', e => e.stopPropagation());
-      inputsWrap.appendChild(input);
+
+      const img = document.createElement('img');
+      img.className = 'cemetery-tombstone-img';
+      img.src = tombstoneUrls[i] || '';
+      img.alt = `lápide-${i + 1}`;
+      Object.assign(img.style, {
+        width: '84px',
+        height: '98px',
+        objectFit: 'contain',
+        imageRendering: 'pixelated',
+        filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.75))',
+        marginBottom: '10px',
+      });
+
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.placeholder = 'Nome';
+      Object.assign(input.style, {
+        width: '100%',
+        padding: '9px 10px',
+        fontSize: '15px',
+        borderRadius: '6px',
+        border: '1px solid #59687d',
+        background: '#171d26',
+        color: '#ffffff',
+        textAlign: 'center',
+        fontFamily: 'monospace',
+      });
+      input.addEventListener('keydown', (e) => e.stopPropagation());
+      input.addEventListener('keyup', (e) => e.stopPropagation());
+
+      col.appendChild(img);
+      col.appendChild(input);
+      inputsWrap.appendChild(col);
       inputs.push(input);
     }
 
-    const verificarBtn = document.createElement("button");
-    verificarBtn.innerText = "Verificar";
-    Object.assign(verificarBtn.style, {
-      display: "inline-block",
-      padding: "10px 16px",
-      borderRadius: "6px",
-      border: "none",
-      cursor: "pointer",
-      background: "#2563eb",
-      color: "#fff",
-      fontWeight: "600",
-      marginRight: "10px"
-    });
-
-    const mensagem = document.createElement("div");
-    mensagem.id = "cemetery-puzzle-msg";
+    const mensagem = document.createElement('div');
+    mensagem.id = 'cemetery-puzzle-msg';
     Object.assign(mensagem.style, {
-      display: "inline-block",
-      color: "#ffdede",
-      marginLeft: "6px",
-      verticalAlign: "middle",
-      fontSize: "14px"
+      minHeight: '22px',
+      marginBottom: '12px',
+      textAlign: 'center',
+      color: '#ffdede',
+      fontSize: '14px',
     });
 
-    const footer = document.createElement("div");
-    Object.assign(footer.style, { marginTop: "12px" });
+    const footer = document.createElement('div');
+    Object.assign(footer.style, {
+      display: 'flex',
+      justifyContent: 'center',
+      gap: '10px',
+    });
+
+    const verificarBtn = document.createElement('button');
+    verificarBtn.innerText = 'Verificar';
+    Object.assign(verificarBtn.style, {
+      padding: '10px 18px',
+      borderRadius: '6px',
+      border: '1px solid #60a5fa',
+      cursor: 'pointer',
+      background: 'linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%)',
+      color: '#fff',
+      fontWeight: 'bold',
+      fontFamily: 'monospace',
+    });
+
+    const closeBtn = document.createElement('button');
+    closeBtn.innerText = 'Fechar';
+    Object.assign(closeBtn.style, {
+      padding: '10px 16px',
+      borderRadius: '6px',
+      border: '1px solid #4b5563',
+      background: '#1f2630',
+      color: '#e5e7eb',
+      cursor: 'pointer',
+      fontFamily: 'monospace',
+    });
+
+    closeBtn.addEventListener('click', hideModal);
 
     footer.appendChild(verificarBtn);
-    footer.appendChild(mensagem);
-
-    const closeBtn = document.createElement("button");
-    closeBtn.innerText = "Fechar";
-    Object.assign(closeBtn.style, {
-      marginLeft: "8px",
-      marginTop: "10px",
-      padding: "8px 12px",
-      borderRadius: "6px",
-      border: "1px solid #444",
-      background: "#222",
-      color: "#fff",
-      cursor: "pointer"
-    });
-
-    closeBtn.addEventListener("click", () => {
-      hideModal();
-    });
+    footer.appendChild(closeBtn);
 
     box.appendChild(title);
     box.appendChild(inputsWrap);
+    box.appendChild(mensagem);
     box.appendChild(footer);
-    box.appendChild(closeBtn);
     modal.appendChild(box);
     document.body.appendChild(modal);
 
-    // click verificar
-    verificarBtn.addEventListener("click", () => {
-      const vals = inputs.map(i => (i.value || "").trim().toLowerCase());
-      const ok = vals.length === 3 &&
-                vals[0] === CORRECT[0] &&
-                vals[1] === CORRECT[1] &&
-                vals[2] === CORRECT[2];
+    verificarBtn.addEventListener('click', () => {
+      const vals = inputs.map((i) => (i.value || '').trim().toLowerCase());
+      const ok =
+        vals.length === 3 &&
+        CORRECT_SLOTS[0].includes(vals[0]) &&
+        CORRECT_SLOTS[1].includes(vals[1]) &&
+        CORRECT_SLOTS[2].includes(vals[2]);
 
-      const msgEl = mensagem;
       if (ok) {
-        msgEl.style.color = "#32cd32"; // verde mais vibrante
-        msgEl.textContent = "Correto! O silêncio agora repousa em paz...";
+        mensagem.style.color = '#4ade80';
+        mensagem.textContent = 'Correto! O silêncio agora repousa em paz...';
         STATE.completed = true;
         STATE.active = false;
-
-        // aguarda 2 segundos antes de fechar o modal
         setTimeout(() => {
-            hideModal();
+          hideModal();
         }, 2000);
-        } else {
-        msgEl.style.color = "#ff6b6b"; // vermelho mais visível
-        msgEl.textContent = "Errado. Tente novamente.";
-        }
+      } else {
+        mensagem.style.color = '#f87171';
+        mensagem.textContent = 'Errado. Tente novamente.';
+      }
     });
 
-    // permitir Enter para submeter no último campo
-    inputs[2].addEventListener("keydown", (ev) => {
-      if (ev.key === "Enter") {
+    inputs[2].addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter') {
         ev.preventDefault();
         inputs[2].blur();
         verificarBtn.click();
@@ -167,115 +220,64 @@ export const CemeteryPuzzle = (function () {
   function showModal() {
     if (STATE.completed) return;
     createModal();
-    const modal = document.getElementById("cemetery-puzzle-modal");
-    modal.style.visibility = "visible";
-    // foco no primeiro campo
-    const first = modal.querySelector("input");
+    const modal = document.getElementById('cemetery-puzzle-modal');
+    if (!modal) return;
+    const freshUrls = getCemeteryTombstoneDataUrls();
+    modal.querySelectorAll<HTMLImageElement>('.cemetery-tombstone-img').forEach((img, idx) => {
+      if (freshUrls[idx]) img.src = freshUrls[idx];
+    });
+    modal.style.visibility = 'visible';
+    const first = modal.querySelector('input');
     if (first) {
       first.focus();
-      first.select && first.select();
+      first.select();
     }
     STATE.showModal = true;
-    // pause jogo input? aqui não pausa motor, mas evita mover ao focar
   }
 
   function hideModal() {
-    const modal = document.getElementById("cemetery-puzzle-modal");
-    if (modal) modal.style.visibility = "hidden";
+    const modal = document.getElementById('cemetery-puzzle-modal');
+    if (modal) modal.style.visibility = 'hidden';
     STATE.showModal = false;
   }
 
-  // checa proximidade do player com a área do puzzle
-  function playerInArea(player, map) {
-    // player.x / y are world coords; puzzle rect is world coords
+  function playerInArea(player: PuzzlePlayerLike | null, _map?: unknown): boolean {
+    void _map;
+    if (!player) return false;
     const rect = STATE.rect;
-    // area check: basic AABB with small margin OR center distance
     const px = player.x + (player.largura || player.displayWidth || 0) / 2;
     const py = player.y + (player.altura || player.displayHeight || 0) / 2;
     const insideX = px >= rect.x && px <= rect.x + rect.w;
     const insideY = py >= rect.y && py <= rect.y + rect.h;
     if (insideX && insideY) return true;
 
-    // fallback: distance threshold center to center
     const cx = rect.x + rect.w / 2;
     const cy = rect.y + rect.h / 2;
-    const dx = px - cx;
-    const dy = py - cy;
-    return Math.sqrt(dx*dx + dy*dy) <= PROX_DIST;
+    return Math.hypot(px - cx, py - cy) <= PROX_DIST;
   }
 
-  // desenha o quadrado vermelho de orientação e a dica "ESPAÇO para interagir"
-  function draw(ctx, map, player) {
-    if (!STATE.active) return;
-    const rect = STATE.rect;
-
-    // transforma coords do mapa -> screen (camera + zoom)
-    const x = (rect.x - map.cameraX) * map.zoom;
-    const y = (rect.y - map.cameraY) * map.zoom;
-    const w = rect.w * map.zoom;
-    const h = rect.h * map.zoom;
-
-    ctx.save();
-
-    // se o player está na área e puzzle não concluído, mostrar dica
-    if (!STATE.completed && playerInArea(player, map)) {
-      const text = "ESPAÇO para interagir";
-      ctx.font = `${20 * (map.zoom || 1)}px monospace`;
-      ctx.fillStyle = "rgba(255, 255, 255, 0.95)";
-      // desenha texto acima do retângulo (ou na posição segura)
-      const tx = x + w/2 - ctx.measureText(text).width/2;
-      const ty = y - 8 * (map.zoom || 1);
-      // background
-      const pad = 6 * (map.zoom || 1);
-      const tw = ctx.measureText(text).width;
-      ctx.font = `${24 * (map.zoom || 1)}px monospace`;
-        ctx.font = `${36 * (map.zoom || 1)}px monospace`; // aumentei o tamanho
-        ctx.fillStyle = "#ffffffff"; 
-        ctx.textAlign = "center";
-        ctx.shadowColor = "rgba(0, 0, 0, 0.8)";
-        ctx.shadowBlur = 8;
-        ctx.fillText("ESPAÇO para interagir", x + w / 2, y - 20 * (map.zoom || 1));
-        ctx.shadowBlur = 0; // limpa sombra após desenhar
-    }
-
-    ctx.restore();
-  }
-
-  // toggle/init
-  function init(opts) {
-    opts = opts || {};
-    STATE.rect.x = typeof opts.x === "number" ? opts.x : STATE.rect.x;
-    STATE.rect.y = typeof opts.y === "number" ? opts.y : STATE.rect.y;
-    STATE.rect.w = typeof opts.w === "number" ? opts.w : STATE.rect.w;
-    STATE.rect.h = typeof opts.h === "number" ? opts.h : STATE.rect.h;
+  function init(opts: CemeteryInitOptions = {}) {
+    if (typeof opts.x === 'number') STATE.rect.x = opts.x;
+    if (typeof opts.y === 'number') STATE.rect.y = opts.y;
+    if (typeof opts.w === 'number') STATE.rect.w = opts.w;
+    if (typeof opts.h === 'number') STATE.rect.h = opts.h;
     STATE.active = true;
     STATE.completed = !!opts.completed;
     createModal();
   }
 
-  // handle space press: se player dentro e não concluído -> abrir modal
-  function handleSpaceIfNear(player, map) {
-    if (!STATE.active || STATE.completed) return false;
-    if (STATE.showModal) return true; // já aberto
-    if (playerInArea(player, map)) {
-      showModal();
-      return true;
-    }
-    return false;
-  }
-
-  // O controle de input da tecla Espaço agora é feito pelo PuzzleManager no Phaser
-
-  // API pública
   return {
     init,
-    draw,
     showModal,
     hideModal,
     isCompleted: () => STATE.completed,
-    forceComplete: () => { STATE.completed = true; },
-    setRect: (r) => { STATE.rect = Object.assign(STATE.rect, r); },
-    // utilidade para main: retorna true se jogador está perto
-    playerInArea
+    isModalOpen: () => STATE.showModal,
+    forceComplete: () => {
+      STATE.completed = true;
+    },
+    setRect: (r: Partial<typeof STATE.rect>) => {
+      STATE.rect = Object.assign(STATE.rect, r);
+    },
+    playerInArea,
   };
 })();

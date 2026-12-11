@@ -18,6 +18,9 @@ const config: Phaser.Types.Core.GameConfig = {
   },
   backgroundColor: '#000000',
   pixelArt: true,
+  input: {
+    activePointers: 3
+  },
   physics: {
     default: 'arcade',
     arcade: {

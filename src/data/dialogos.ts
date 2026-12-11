@@ -1,6 +1,6 @@
 export const dialogos = {
   cena1: [
-    "Ethan (pensando): Miguel... já faz duas semanas.",
+    "Ethan (pensando): Mike... já faz duas semanas.",
     "Ethan (pensando): Ninguém encontrou nada, nem uma pista.",
     "Ethan (pensando): Como alguém simplesmente desaparece assim?",
     "(Ethan folheia o jornal, suspira, e olha para a manchete da própria matéria.)",
@@ -20,7 +20,7 @@ export const dialogos = {
     "Chefe: Por lá, acontecem desaparecimentos e histórias bizarras... mas nada foi confirmado.",
     "Chefe: Vá até lá e veja o que consegue.",
     "Ethan(surpreso): Whisper Valley...?",
-    "Ethan (pensando): Miguel desapareceu perto daquela região...",
+    "Ethan (pensando): Mike desapareceu perto daquela região...",
     "Chefe: Então ótimo. Talvez finalmente você escreva algo com emoção.",
     "Chefe: Ah, e não volte sem uma boa história.",
     "Ethan: Pode deixar.",
@@ -31,7 +31,7 @@ export const dialogos = {
     "Ethan (pensando): Já fazem… o quê, quatro horas?",
     "Ethan (pensando): Essa cidade parece escondida do resto do mundo.",
     "(olha para o vidro, vê o próprio reflexo)",
-    "Ethan (pensando): Miguel... o que você viu por aqui?",
+    "Ethan (pensando): Mike... o que você viu por aqui?",
     "Ethan (pensando): Desaparecimentos... silêncios...",
     "Ethan (pensando): Ninguém fala sobre isso nos jornais.",
     "Ethan (pensando): Por quê?",

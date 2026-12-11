@@ -1,8 +1,12 @@
 import Phaser from 'phaser';
 import LoadingUI from '../ui/LoadingUI';
+import { ensureProceduralIntroArt } from '../procedural/cutscenes/introCutscenes';
+import { getProceduralForestBgDataUrl } from '../procedural/cutscenes/forestBgArt';
+import MusicManager from '../systems/MusicManager';
 
 export default class PreloadScene extends Phaser.Scene {
   private loadingUI!: LoadingUI;
+  private proceduralReady?: Promise<void[]>;
 
   constructor() {
     super('PreloadScene');
@@ -19,23 +23,23 @@ export default class PreloadScene extends Phaser.Scene {
         // O transition da cena será tratado no create()
     });
 
-    // Load assets here
-    // Exemplo (os assets reais precisarão ser checados):
-    this.load.image('logo', 'assets/images/logo/logo.png');
-    this.load.image('instrucoes', 'assets/images/ui/instrucoes.png');
-    this.load.image('cena-1', 'assets/images/scenes/Desenvolvimento/cena-1.png');
-    this.load.image('cena-2', 'assets/images/scenes/Desenvolvimento/cena-2.png');
-    this.load.image('cena-3', 'assets/images/scenes/Desenvolvimento/cena-3.png');
-    this.load.image('cena-4', 'assets/images/scenes/Desenvolvimento/cena-4.png');
+    // Gera tela inicial ('logo'), 'instrucoes', Cenas 01..04 e fundo do menu 100% proceduralmente
+    this.proceduralReady = ensureProceduralIntroArt(this);
+    void getProceduralForestBgDataUrl();
+
     this.load.audio('intro', 'assets/audio/intro.mp3');
-    // Cena 5 em diante e assets do jogo foram movidos para o GameScene.ts
-    // para acelerar o carregamento inicial da tela da logo/menu.
+    // Todas as imagens de telas e cutscenes agora são 100% procedurais em código puro.
   }
 
   create() {
-    // Quando o carregamento terminar, esperamos o fade-out do LoadingUI 
-    // antes de ir para a CutsceneScene
-    this.loadingUI.finish().then(() => {
+    // Voltando ao menu (ou 1ª carga): garante que a trilha procedural do jogo não continue tocando
+    MusicManager.stop(2.5);
+
+    // Aguarda o fade-out do LoadingUI e a síntese procedural da intro antes da CutsceneScene
+    Promise.all([
+      this.loadingUI.finish(),
+      this.proceduralReady ?? ensureProceduralIntroArt(this),
+    ]).then(() => {
         this.scene.start('CutsceneScene');
     });
   }
